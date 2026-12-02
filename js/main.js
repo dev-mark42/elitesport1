@@ -100,12 +100,20 @@ async function arrancar() {
 
     window.irLogin = () => { document.querySelectorAll('.modal.show').forEach(el => bootstrap.Modal.getInstance(el)?.hide()); liberarPantalla(); location.hash = '#/login'; if (getRol()) { actual = null; mostrar(); } };
     window.logout = async () => {
-        liberarPantalla();
-        const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#030705;color:#00ff66;font:700 1.7rem system-ui;text-align:center;padding:24px';
-        o.innerHTML = '<div>👋 ¡Chao!<br><span style="color:#fff;font-size:1.1rem;font-weight:500">Gracias por visitar Elite Sport</span></div>'; document.body.appendChild(o);
-        setTimeout(() => { location.href = 'https://www.google.com'; }, 1800);
+        liberarPantalla(); sessionStorage.setItem('eliteIrLogin', '1');
         try { await logout(); } catch { }
     };
+    const esVisitante = () => !getRol() || getUsuario().invitado;
+    const ajustarCuenta = () => {
+        const v = esVisitante();
+        document.querySelectorAll('[data-bs-target="#modalPerfil"]').forEach(b => {
+            b.dataset.visitante = v ? '1' : '';
+            if (b.classList.contains('btn-neon')) b.innerHTML = v ? '<i class="fa-solid fa-right-to-bracket"></i> Iniciar sesión' : '<i class="fa-solid fa-user"></i> Mi cuenta';
+            b.setAttribute('aria-label', v ? 'Iniciar sesión' : 'Mi cuenta');
+        });
+    };
+    document.addEventListener('click', e => { const b = e.target.closest('[data-bs-target="#modalPerfil"]'); if (b && esVisitante()) { e.preventDefault(); e.stopPropagation(); window.irLogin(); } }, true);
+    document.addEventListener('auth:cambio', () => setTimeout(ajustarCuenta, 50)); setTimeout(ajustarCuenta, 300); setTimeout(ajustarCuenta, 1500);
     sincronizarLigas();
     inicializarTema();
     inicializarAnimaciones();
@@ -128,7 +136,7 @@ async function arrancar() {
     validarSesion().catch(() => { });
 
     addEventListener('hashchange', mostrar);
-    document.addEventListener('auth:cambio', () => { actual = null; history.replaceState(null, '', location.pathname + location.search); mostrar(); });
+    document.addEventListener('auth:cambio', () => { actual = null; history.replaceState(null, '', location.pathname + location.search + (sessionStorage.getItem('eliteIrLogin') ? '#/login' : '')); sessionStorage.removeItem('eliteIrLogin'); mostrar(); });
     await mostrar();
     iniciarHidratacion();
 }

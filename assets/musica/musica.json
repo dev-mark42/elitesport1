@@ -1,8 +1,7 @@
 [
   {
-    "name": "Nombre de tu canción",
-    "artist": "Artista",
-    "url": "assets/musica/musica.mp3",
-    "cover": "assets/musica/tu_portada.jpg"
+    "name": "Música de fondo",
+    "artist": "Elite Sport",
+    "url": "assets/musica/musica_fondo.mp3"
   }
 ]
