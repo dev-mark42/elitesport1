@@ -17,7 +17,7 @@ import { iniciarCarrusel } from '../../semana2/02-carrusel-zoom-animaciones/carr
 import { esLaptop } from '../../semana3/02-mobile-first-grid-flexbox/dispositivo.js';
 
 const $ = id => document.getElementById(id);
-const est = { liga: 'todas', q: '', orden: 'nuevo', disp: false, id: null, talla: null };
+const est = { liga: 'todas', q: '', orden: 'nuevo', disp: false, id: null, talla: null, cant: 1 };
 let productos = [], zoom = null, pag = 1, claveFiltro = '', iniciada = false, fotos = [], desuscribir = null;
 const POR_PAG = 8;   // laptop: catálogo paginado (sin scroll infinito); celular/tablet: lista completa
 const src = p => normalizarImagen(p.imagen) || imgFallback(p.titulo);
@@ -102,7 +102,7 @@ function mostrarFoto(i) {
 }
 function abrir(id) {
     const p = productos.find(x => x.id === id); if (!p) return;
-    est.id = id; est.talla = null; fotos = galeriaDe(p);
+    est.id = id; est.talla = null; est.cant = 1; if ($('cantNum')) $('cantNum').textContent = 1; fotos = galeriaDe(p);
     $('zoomThumbs').innerHTML = fotos.length > 1 ? fotos.map((f, k) => `<button type="button" class="zm-thumb" role="tab" data-i="${k}" aria-label="Foto ${k + 1} de ${fotos.length}"><img src="${L(f.url)}" alt="Foto ${k + 1} de ${L(p.titulo)}" loading="lazy" onerror="this.onerror=null;this.src='${L(imgFallback(p.titulo))}'"></button>`).join('') : '';
     mostrarFoto(0);
     $('zoomLiga').innerHTML = `${iconoLiga(p.liga, 24)} ${L(LIGAS[p.liga]?.n || p.liga)}`;
@@ -175,8 +175,10 @@ export default async function iniciarTienda() {
     $('btnFavorito').onclick = e => favorito(est.id, e);
     deleg('#zoomThumbs', '.zm-thumb', 'click', (e, t) => mostrarFoto(+t.dataset.i));
     document.addEventListener('keydown', e => { if (!$('modalZoom').classList.contains('on') || fotos.length < 2) return; if (e.key === 'ArrowRight') mostrarFoto((est.foto + 1) % fotos.length); if (e.key === 'ArrowLeft') mostrarFoto((est.foto - 1 + fotos.length) % fotos.length); });
-    $('btnAgregar').onclick = () => { if (!pedirTalla()) return; const p = productos.find(x => x.id === est.id); if (agregar(p, est.talla)) { const b = $('btnAgregar'); b.classList.add('bump'); setTimeout(() => b.classList.remove('bump'), 400); } };
-    $('btnPagarQR').onclick = () => { if (!pedirTalla()) return; const p = productos.find(x => x.id === est.id); cerrarZoom(); iniciarPago({ lineas: [{ p, talla: est.talla, cant: 1, sub: p.precio }], total: p.precio, unidades: 1 }); };
+    $('cantMenos').onclick = () => { est.cant = Math.max(1, est.cant - 1); $('cantNum').textContent = est.cant; };
+    $('cantMas').onclick = () => { est.cant = Math.min(20, est.cant + 1); $('cantNum').textContent = est.cant; };
+    $('btnAgregar').onclick = () => { if (!pedirTalla()) return; const p = productos.find(x => x.id === est.id); if (agregar(p, est.talla, est.cant)) { const b = $('btnAgregar'); b.classList.add('bump'); setTimeout(() => b.classList.remove('bump'), 400); } };
+    $('btnPagarQR').onclick = () => { if (!pedirTalla()) return; const p = productos.find(x => x.id === est.id); cerrarZoom(); iniciarPago({ lineas: [{ p, talla: est.talla, cant: est.cant, sub: p.precio * est.cant }], total: p.precio * est.cant, unidades: est.cant }); };
     iniciarCompras({ alPagarCb: async () => { productos = await cargarTodo(); renderCatalogo(); renderHome(); } });
 
     const buscar = e => { est.q = e.target.value.toLowerCase().trim(); document.querySelectorAll('.js-buscar').forEach(i => i !== e.target && (i.value = e.target.value)); if (!$('vista-catalogo').classList.contains('active')) cambiarVista('catalogo'); else renderCatalogo(); };

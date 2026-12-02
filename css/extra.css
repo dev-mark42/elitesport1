@@ -7,3 +7,8 @@
 .visor{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.94);display:grid;place-items:center;touch-action:none;overflow:hidden}.visor[hidden]{display:none}
 .visor img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;transform-origin:center}
 .visor-x{position:absolute;top:max(10px,env(safe-area-inset-top));right:14px;z-index:2;background:none;border:0;color:#fff;font-size:2.4rem;line-height:1}
+.cant-box{display:flex;align-items:center;gap:10px}.cant-box b{min-width:28px;text-align:center;font-size:1.2rem}
+.redes{display:flex;justify-content:center;align-items:center;gap:14px;padding:16px 12px 96px;flex-wrap:wrap}.redes a{color:var(--txt);font-size:1.6rem;text-decoration:none}
+.redes .rd-tt{font-size:1.05rem;font-weight:700;padding:12px 22px;border-radius:50px;background:linear-gradient(135deg,#00f2ea,#ff0050);color:#fff;box-shadow:0 0 24px rgba(255,0,80,.45);transition:transform .2s}.redes .rd-tt:hover{transform:scale(1.06)}
+@media(min-width:992px){.redes{padding-bottom:24px}}
+@media(max-width:576px){.zm-box{max-height:100dvh;overflow:auto}}

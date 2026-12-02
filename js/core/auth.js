@@ -67,24 +67,14 @@ export async function loginAdmin(user, pass) {
     return { ok: true, rol: p.rol };
 }
 
-export async function entrarInvitado() {
-    const c = await sb();
-    if (c) {
-        try {
-            const { data, error } = await c.auth.signInAnonymously({ options: { data: { nombre: 'Invitado', tipo: 'invitado' } } });
-            if (error) return { ok: false, msg: 'No se pudo iniciar como invitado. Activa Anonymous Sign-Ins en Supabase → Authentication → Providers. ' + traducir(error.message) };
-            const u = data.user;
-            return iniciar('cliente', { nombre: 'Invitado', email: '', invitado: true, uid: u?.id || null, online: true });
-        } catch (e) { return { ok: false, msg: 'No se pudo conectar para iniciar como invitado.' }; }
-    }
-    return iniciar('cliente', { nombre: 'Invitado', email: '', invitado: true, offline: true });
-}
+export async function entrarInvitado() { return iniciar('cliente', { nombre: 'Invitado', email: '', invitado: true, offline: true }); }
 
 /** Al abrir la app: comprueba que la sesión guardada siga vigente en Supabase (y que el rol no haya cambiado). */
 export async function validarSesion() {
     if (!getRol()) return false;
     const c = await sb();
-    if (esInvitado()) {
+    if (esInvitado()) return true;
+    if (false) {
         if (!c) return true;
         const { data: { session: guestSession } } = await c.auth.getSession();
         if (guestSession) return true;

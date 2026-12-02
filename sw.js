@@ -3,9 +3,7 @@
 // Imágenes y recursos externos: caché primero.
 const V = 'elite-sport-v10';
 const SHELL = [
-  "avances.html",
   "confirmado.html",
-  "js/core/acceso-avances.js",
  "assets/data/productos.json",
  "assets/img/icon-192.png",
  "assets/img/icon-512.png",
@@ -58,7 +56,6 @@ const SHELL = [
  "semana2/04-arquitectura-pwa-offline/offline.js",
  "semana2/05-seguridad-xss-subida-imagen/seguridad-xss.js",
  "semana2/05-seguridad-xss-subida-imagen/subida-imagen.js",
- "semana3/01-componentes-encapsulamiento/elite-tarjeta.js",
  "semana3/02-mobile-first-grid-flexbox/dispositivo.js",
  "semana3/02-mobile-first-grid-flexbox/responsivo.css",
  "semana3/03-cwv-bem-dompurify-sw/cwv.js",
@@ -66,8 +63,6 @@ const SHELL = [
  "semana3/03-cwv-bem-dompurify-sw/sanitizar.js",
  "semana3/04-accesibilidad-contraste/accesibilidad.css",
  "semana3/04-accesibilidad-contraste/accesibilidad.js",
- "semana3/05-smoke-test-dom/smoke-test.js",
- "semana3/06-semantica-a11y-hmr/auditoria-semantica.js"
 ];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.allSettled(['./'].concat(SHELL).map(u => c.add(u))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x))))); self.clients.claim(); });

@@ -29,18 +29,9 @@ const chk = r => { if (r.error) throw r.error; };
 
 /* ---------- Productos ---------- */
 export async function cargarProductos() {
-    const c = await sb();
-    if (c) {
-        const { data, error } = await c.from('productos').select('*').order('id', { ascending: false });
-        if (error) avisarError('Supabase: ' + error.message);
-        else if (data?.length) { const l = data.map(deFila); guardar(K.p, l); return l; }
-    }
-    let l = leer(K.p, null);
-    if (l === null) {
-        try { l = await (await fetch('assets/data/productos.json')).json(); } catch { l = []; }
-        l = l.map(normalizar); guardar(K.p, l);
-    }
-    return l.map(normalizar);
+    // Catálogo ESTÁTICO: se lee de assets/data/productos.json (no usa la base de datos).
+    try { const l = (await (await fetch('assets/data/productos.json', { cache: 'no-cache' })).json()).map(normalizar); guardar(K.p, l); return l; }
+    catch { return leer(K.p, []).map(normalizar); }
 }
 export const getProductos = () => leer(K.p, []).map(normalizar);
 export const setProductos = l => {   // devuelve false si el almacenamiento está lleno

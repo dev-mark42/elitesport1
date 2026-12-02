@@ -2,7 +2,7 @@
 import { normalizarImagen } from '../../semana2/03-fetch-lazyloading-dropbox/dropbox.js';
 import { limpiarTexto as L } from '../../semana2/05-seguridad-xss-subida-imagen/seguridad-xss.js';
 
-export const WHATSAPP = '5916072154';          // código de país + número (ej. 591 + 8 dígitos)
+export const WHATSAPP = '59162072154';          // código de país + número (ej. 591 + 8 dígitos)
 export const ADMIN_EMAIL_DOMINIO = '@elitesport.com';   // "admin" se completa a admin@elitesport.com
 
 /* ---------- Supabase (la app funciona SOLO con base de datos) ----------
@@ -48,3 +48,6 @@ export const CARRUSEL_DEFECTO = [
 // Imágenes: Cloudinary (plan gratis). Crea un "Upload preset" SIN firma (unsigned) y pon aquí tu cloud name.
 export const CLOUDINARY_CLOUD = '';
 export const CLOUDINARY_PRESET = '';
+
+// Redes sociales (pega aquí tus enlaces; las vacías no se muestran)
+export const REDES = { tiktok: '', instagram: '', facebook: '' };

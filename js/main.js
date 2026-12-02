@@ -6,14 +6,11 @@ import { inicializarAnimaciones } from '../semana2/02-carrusel-zoom-animaciones/
 import { iniciarHidratacion } from '../semana2/01-delegacion-eventos-hidratacion/hidratacion.js';
 import { toast } from '../semana1/05-alertas-toast/alertas.js';
 import { registrarPWA } from '../pwa/pwa.js';
-import { iniciarAltoContraste } from '../semana3/04-accesibilidad-contraste/accesibilidad.js';
-import { activarSmokeTest } from '../semana3/05-smoke-test-dom/smoke-test.js';
-import { activarAuditoria } from '../semana3/06-semantica-a11y-hmr/auditoria-semantica.js';
-import { medirCWV, veredicto } from '../semana3/03-cwv-bem-dompurify-sw/cwv.js';
 import { getRol, validarSesion, logout } from './core/auth.js';
 import { sb, bdActiva } from './core/bd.js';
 import { sincronizarLigas } from './core/almacen.js';
 import { cargarAjustes, aplicarMarca } from './core/ajustes.js';
+import { REDES } from './core/config.js';
 import { iniciarMusica } from './musica.js';
 import { iniciarVisor } from './visor.js';
 
@@ -93,22 +90,6 @@ function iniciarControlAnimaciones() {
     }
 }
 
-function iniciarCalidad() {
-    const fab = $('btnCalidad'), panel = $('panelCalidad');
-    fab.addEventListener('click', () => { const abrir = panel.hidden; panel.hidden = !abrir; fab.setAttribute('aria-expanded', String(abrir)); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { panel.hidden = true; fab.setAttribute('aria-expanded', 'false'); fab.focus(); } });
-    iniciarAltoContraste($('btnSimularContraste'));
-    activarAuditoria($('btnAuditarA11Y'), $('reporteA11Y'));
-    activarSmokeTest($('btnSmokeTest'), $('salidaAudit'));
-
-    const disp = () => { $('infoDispositivo').textContent = `${document.documentElement.dataset.dispositivo} (${document.documentElement.dataset.orientacion})`; };
-    disp(); document.addEventListener('dispositivo:cambio', disp); addEventListener('orientationchange', () => setTimeout(disp, 200));
-    medirCWV(m => {
-        $('cwvLCP').textContent = m.LCP == null ? '…' : `${m.LCP} ms · ${veredicto.LCP(m.LCP)}`;
-        $('cwvCLS').textContent = `${m.CLS} · ${veredicto.CLS(m.CLS)}`;
-        $('cwvINP').textContent = m.INP == null ? '…' : `${m.INP} ms · ${veredicto.INP(m.INP)}`;
-    });
-}
 
 async function arrancar() {
     iniciarDispositivo();
@@ -121,7 +102,6 @@ async function arrancar() {
     inicializarTema();
     inicializarAnimaciones();
     registrarPWA();
-    iniciarCalidad();
 
     let ultimoAviso = 0;
     document.addEventListener('bd:error', e => { if (Date.now() - ultimoAviso > 4000) { ultimoAviso = Date.now(); toast(e.detail, 'warn'); } });
@@ -132,6 +112,7 @@ async function arrancar() {
         if (el && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input,textarea,select,button,a')) { e.preventDefault(); el.click(); }
     });
 
+    document.querySelectorAll('.js-tiktok,.js-insta,.js-face').forEach(a => { const u = REDES[a.classList.contains('js-tiktok') ? 'tiktok' : a.classList.contains('js-insta') ? 'instagram' : 'facebook']; if (u) { a.href = u; a.hidden = false; } });
     iniciarMusica(); iniciarVisor();
     aplicarMarca();
     sb().then(() => { const e = $('infoBD'); if (e) e.textContent = bdActiva() ? 'Supabase' : 'sin conexión'; });   // sin esperar: la tienda abre al instante

@@ -34,8 +34,8 @@ export function pintarCarrito() {
         : '<div class="cart-vacio"><i class="fa-solid fa-cart-shopping fa-3x t-g mb-3"></i><p>Tu carrito está vacío</p></div>';
 }
 
-export function agregar(p, talla) {
-    const r = agregarAlCarrito(p.id, talla, 1);
+export function agregar(p, talla, cant = 1) {
+    const r = agregarAlCarrito(p.id, talla, cant);
     toast(r.ok ? `${p.titulo} (${talla}) agregado al carrito` : r.msg, r.ok ? 'ok' : 'warn');
     return r.ok;
 }
