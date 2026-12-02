@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "name": "Nombre de tu canción",
+    "artist": "Artista",
+    "url": "assets/musica/musica.mp3",
+    "cover": "assets/musica/tu_portada.jpg"
+  }
+]
