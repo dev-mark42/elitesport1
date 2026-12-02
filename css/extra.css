@@ -1,0 +1,9 @@
+/* Quita lo que ya no se usa y añade música y visor */
+#btnCalidad,#panelCalidad{display:none!important}
+#zoomImg{object-fit:contain!important;background:rgba(0,0,0,.25)}#zoomImg{cursor:zoom-in}
+.btn-musica{position:fixed;left:12px;bottom:88px;z-index:1040;width:46px;height:46px;border-radius:50%;border:1px solid var(--border);background:var(--glass);color:var(--txt);font-size:1.3rem;backdrop-filter:blur(8px);box-shadow:var(--sombra)}
+.btn-musica.on{box-shadow:var(--glow);border-color:var(--g);animation:latido 1.6s ease-in-out infinite}@keyframes latido{50%{transform:scale(1.1)}}
+@media(min-width:992px){.btn-musica{bottom:20px}}
+.visor{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.94);display:grid;place-items:center;touch-action:none;overflow:hidden}.visor[hidden]{display:none}
+.visor img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;transform-origin:center}
+.visor-x{position:absolute;top:max(10px,env(safe-area-inset-top));right:14px;z-index:2;background:none;border:0;color:#fff;font-size:2.4rem;line-height:1}
