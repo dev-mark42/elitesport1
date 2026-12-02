@@ -103,14 +103,14 @@ function mostrarFoto(i) {
 function abrir(id) {
     const p = productos.find(x => x.id === id); if (!p) return;
     est.id = id; est.talla = null; est.cant = 1; if ($('cantNum')) $('cantNum').textContent = 1; fotos = galeriaDe(p);
-    $('zoomThumbs').innerHTML = fotos.length > 1 ? fotos.map((f, k) => `<button type="button" class="zm-thumb" role="tab" data-i="${k}" aria-label="Foto ${k + 1} de ${fotos.length}"><img src="${L(f.url)}" alt="Foto ${k + 1} de ${L(p.titulo)}" loading="lazy" onerror="this.onerror=null;this.src='${L(imgFallback(p.titulo))}'"></button>`).join('') : '';
+    $('zoomThumbs').innerHTML = fotos.length > 1 ? fotos.map((f, k) => `<button type="button" class="zm-thumb" role="tab" data-i="${k}" aria-label="Foto ${k + 1} de ${fotos.length}"><img src="${L(f.url)}" alt="Foto ${k + 1} de ${L(p.titulo)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${L(imgFallback(p.titulo))}'"></button>`).join('') : '';
     mostrarFoto(0);
     $('zoomLiga').innerHTML = `${iconoLiga(p.liga, 24)} ${L(LIGAS[p.liga]?.n || p.liga)}`;
     $('zoomTitulo').textContent = p.titulo; $('zoomTemporada').textContent = 'Temporada ' + p.temporada;
     $('zoomPrecio').textContent = fmtBs(p.precio); $('zoomDesc').textContent = p.descripcion || 'Camiseta de alta calidad.';
     $('zoomStock').innerHTML = p.stock <= 0 ? '<span class="text-danger fw-bold">Agotado</span>' : `<span class="t-g fw-bold">${p.stock} disponibles</span>`;
     $('zoomTallas').innerHTML = p.tallas.map(t => `<button type="button" class="talla-opt" data-t="${L(t)}">${L(t)}</button>`).join(' ');
-    $('btnComprar').disabled = $('btnPagarQR').disabled = $('btnAgregar').disabled = p.stock <= 0; pintarFavBtn();
+    $('btnComprar').disabled = $('btnPagarQR').disabled = $('btnAgregar').disabled = false; pintarFavBtn();
     $('modalZoom').classList.add('on'); document.body.classList.add('no-scroll');
 }
 function pedirTalla() {
@@ -148,7 +148,7 @@ const reglasC = { cNombre: { req: 1, min: 3, max: 40 }, cTel: { req: 1, regex: /
 
 function refrescarPerfil() {
     const f = localStorage.getItem('eliteFoto'), u = getUsuario();
-    $('perfilNombre').textContent = u.nombre; $('perfilEmail').textContent = u.email || 'Sesión de invitado';
+    const _ir = $('btnIrLogin'); if (_ir) _ir.hidden = !!(localStorage.getItem('eliteRol') && !u.invitado); $('perfilNombre').textContent = u.nombre; $('perfilEmail').textContent = u.email || 'Sesión de invitado';
     $('perfilFoto').src = f || avatarSVG(u.nombre);
     $('btnVolverPanel').classList.toggle('d-none', !esStaff());
 }

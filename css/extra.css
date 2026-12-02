@@ -12,3 +12,7 @@
 .redes .rd-tt{font-size:1.05rem;font-weight:700;padding:12px 22px;border-radius:50px;background:linear-gradient(135deg,#00f2ea,#ff0050);color:#fff;box-shadow:0 0 24px rgba(255,0,80,.45);transition:transform .2s}.redes .rd-tt:hover{transform:scale(1.06)}
 @media(min-width:992px){.redes{padding-bottom:24px}}
 @media(max-width:576px){.zm-box{max-height:100dvh;overflow:auto}}
+.zm-info{position:relative}
+.zm-pane{inset:auto!important;top:0;left:0;width:100%;height:auto!important;aspect-ratio:1/1;border:2px solid var(--g);border-radius:16px}
+.zm-img{aspect-ratio:1/1!important;min-height:0!important;width:min(100%,calc(94dvh - 190px));margin-inline:auto}
+.zm-lens{border-radius:0}

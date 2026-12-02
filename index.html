@@ -45,7 +45,7 @@
       <div class="lg-field"><label for="lEmail">Correo</label><i class="fa-solid fa-envelope ic"></i><input id="lEmail" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" maxlength="80"></div>
       <div class="lg-field"><label for="lPass">Contraseña</label><i class="fa-solid fa-lock ic"></i><input id="lPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres" maxlength="40"><button type="button" class="js-eye" aria-label="Mostrar contraseña"><i class="fa-solid fa-eye"></i></button></div>
       <button type="submit" class="lg-cta">Entrar</button>
-      <button type="button" class="lg-ghost" id="btnInvitado"><i class="fa-solid fa-user-secret me-2"></i>Entrar como invitado</button>
+      <button type="button" class="lg-ghost" id="btnInvitado"><i class="fa-solid fa-user-secret me-2"></i>Entrar como invitado</button><div class="redes"><a class="rd-tt js-tiktok" href="#" target="_blank" rel="noopener" hidden><i class="fa-brands fa-tiktok"></i> Síguenos en TikTok</a><a class="js-insta" href="#" target="_blank" rel="noopener" hidden><i class="fa-brands fa-instagram"></i></a><a class="js-face" href="#" target="_blank" rel="noopener" hidden><i class="fa-brands fa-facebook"></i></a></div>
     </form>
 
     <form id="fReg" class="lg-form" novalidate>
@@ -178,6 +178,7 @@
     <button class="btn btn-ghost w-100 mb-2 text-start py-3 js-instalar d-none" onclick="instalarApp()"><i class="fa-solid fa-download t-g me-3"></i>Instalar app</button>
     <button type="button" class="btn btn-ghost w-100 mb-2 text-start py-3 d-none" id="btnVolverPanel"><i class="fa-solid fa-gauge-high t-g me-3"></i>Volver al panel</button>
     <a href="https://wa.me/59162072154" target="_blank" rel="noopener" class="btn btn-ghost w-100 mb-3 text-start py-3"><i class="fa-brands fa-whatsapp t-g me-3"></i>Contactar soporte</a>
+    <button type="button" class="btn btn-neon w-100 py-3 mb-2" id="btnIrLogin" onclick="irLogin()"><i class="fa-solid fa-right-to-bracket me-2"></i>Iniciar sesión o registrarme</button>
     <button type="button" class="btn btn-danger w-100 py-3" onclick="logout()"><i class="fa-solid fa-power-off me-2"></i>Cerrar sesión</button></div></div></div></div>
 
 
@@ -208,7 +209,7 @@
     <p class="t-m" id="zoomDesc"></p>
     <span class="t-m small d-block mb-2">Elige tu talla:</span><div class="mb-3" id="zoomTallas"></div>
     <div class="cant-box mb-4"><span class="t-m small">Cantidad:</span><button type="button" class="btn btn-ghost btn-sm" id="cantMenos" aria-label="Menos">−</button><b id="cantNum">1</b><button type="button" class="btn btn-ghost btn-sm" id="cantMas" aria-label="Más">+</button></div>
-    <div class="mt-auto d-grid gap-2"><div class="d-flex gap-2"><button type="button" class="btn btn-neon btn-lg flex-grow-1" id="btnPagarQR"><i class="fa-brands fa-whatsapp me-2"></i>Pedir ahora</button><button type="button" class="btn btn-ghost btn-lg" id="btnAgregar" aria-label="Agregar al carrito"><i class="fa-solid fa-cart-plus"></i></button></div><button type="button" class="btn btn-ghost" id="btnComprar" onclick="contactarWhatsApp()"><i class="fa-brands fa-whatsapp me-2"></i>Consultar por WhatsApp</button>
+    <div class="mt-auto d-grid gap-2"><div class="d-flex gap-2"><button type="button" class="btn btn-neon btn-lg flex-grow-1" id="btnPagarQR"><i class="fa-brands fa-whatsapp me-2"></i>Pedir ahora</button><button type="button" class="btn btn-ghost btn-lg" id="btnAgregar" aria-label="Agregar al carrito"><i class="fa-solid fa-cart-plus"></i></button></div><button type="button" class="btn btn-ghost" id="btnComprar" hidden onclick="contactarWhatsApp()"><i class="fa-brands fa-whatsapp me-2"></i>Consultar por WhatsApp</button>
       <div class="d-flex gap-2"><button type="button" class="btn btn-outline-danger w-100" id="btnFavorito" aria-label="Añadir o quitar de favoritos"></button><button class="btn btn-ghost" onclick="compartir()" aria-label="Compartir"><i class="fa-solid fa-share-nodes"></i></button></div></div>
   </div></div></div>
 </div>

@@ -6,7 +6,7 @@ import { inicializarAnimaciones } from '../semana2/02-carrusel-zoom-animaciones/
 import { iniciarHidratacion } from '../semana2/01-delegacion-eventos-hidratacion/hidratacion.js';
 import { toast } from '../semana1/05-alertas-toast/alertas.js';
 import { registrarPWA } from '../pwa/pwa.js';
-import { getRol, validarSesion, logout } from './core/auth.js';
+import { getRol, getUsuario, validarSesion, logout } from './core/auth.js';
 import { sb, bdActiva } from './core/bd.js';
 import { sincronizarLigas } from './core/almacen.js';
 import { cargarAjustes, aplicarMarca } from './core/ajustes.js';
@@ -23,6 +23,7 @@ let actual = null, ocupado = false;
 
 function destino() {
     const [, p = '', v = ''] = location.hash.split('/'), rol = getRol();
+    if (location.hash.startsWith('#/login') && (!rol || getUsuario().invitado)) return { pant: 'login', vista: '' };
     if (!rol) return location.hash.startsWith('#/login') ? { pant: 'login', vista: '' } : { pant: 'tienda', vista: p === 'tienda' ? v : '' };   // entra directo al catálogo; el acceso es opcional
     if (rol === 'admin' || rol === 'empleado') return p === 'tienda' ? { pant: 'tienda', vista: v } : { pant: 'admin', vista: p === 'admin' ? v : '' };
     return { pant: 'tienda', vista: p === 'tienda' ? v : '' };
@@ -97,7 +98,14 @@ async function arrancar() {
     // Control de animaciones (por defecto apagadas en celular/tablet, encendidas en laptop)
     iniciarControlAnimaciones();
 
-    window.logout = () => { liberarPantalla(); return logout(); };
+    window.irLogin = () => { document.querySelectorAll('.modal.show').forEach(el => bootstrap.Modal.getInstance(el)?.hide()); liberarPantalla(); location.hash = '#/login'; if (getRol()) { actual = null; mostrar(); } };
+    window.logout = async () => {
+        liberarPantalla();
+        const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#030705;color:#00ff66;font:700 1.7rem system-ui;text-align:center;padding:24px';
+        o.innerHTML = '<div>👋 ¡Chao!<br><span style="color:#fff;font-size:1.1rem;font-weight:500">Gracias por visitar Elite Sport</span></div>'; document.body.appendChild(o);
+        setTimeout(() => { location.href = 'https://www.google.com'; }, 1800);
+        try { await logout(); } catch { }
+    };
     sincronizarLigas();
     inicializarTema();
     inicializarAnimaciones();

@@ -14,16 +14,15 @@ export const getCarrito = () => { try { return JSON.parse(localStorage.getItem(K
 const setCarrito = c => { localStorage.setItem(KC, JSON.stringify(c)); document.dispatchEvent(new CustomEvent('carrito:cambio')); };
 export function agregarAlCarrito(id, talla, cant = 1) {
     const p = getProductos().find(x => x.id === id);
-    if (!p || p.stock <= 0) return { ok: false, msg: 'Producto agotado' };
+    if (!p) return { ok: false, msg: 'Producto no disponible' };
     const c = getCarrito(), l = c.find(x => x.id === id && x.talla === talla), ya = l ? l.cant : 0;
-    if (ya + cant > p.stock) return { ok: false, msg: `Solo quedan ${p.stock} unidades` };
     l ? l.cant += cant : c.push({ id, talla, cant });
     setCarrito(c); return { ok: true };
 }
 export function cambiarCantidad(i, delta) {
     const c = getCarrito(), l = c[i]; if (!l) return { ok: false };
     const p = getProductos().find(x => x.id === l.id);
-    if (delta > 0 && p && l.cant + delta > p.stock) return { ok: false, msg: `Solo quedan ${p.stock} unidades` };
+    if (false) return { ok: false, msg: `Solo quedan ${p.stock} unidades` };
     l.cant += delta; if (l.cant <= 0) c.splice(i, 1);
     setCarrito(c); return { ok: true };
 }
