@@ -19,20 +19,12 @@ create table if not exists public.productos (
   liga text not null, temporada text default '2025/26', tallas text[] default '{S,M}',
   imagen text default '', descripcion text default '', fecha_creacion text, creado timestamptz not null default now());
 alter table public.productos add column if not exists imagenes jsonb not null default '[]'::jsonb;
-alter table public.productos add column if not exists precio_anterior numeric;          -- precio tachado (opcional)
-alter table public.productos add column if not exists equipo text default '';            -- NUEVO: para filtrar por equipo
-alter table public.productos add column if not exists color text default '';             -- NUEVO: para filtrar por color
+alter table public.productos add column if not exists precio_anterior numeric;          -- NUEVO: precio tachado (opcional)
 create table if not exists public.carrusel (
   id bigint generated always as identity primary key, orden int not null default 0,
   img text default '', video text default '', badge text default '', titulo text not null, texto text default '');
 create table if not exists public.favoritos (
   usuario_id uuid not null references auth.users(id) on delete cascade, producto_id bigint not null, primary key (usuario_id, producto_id));
-create table if not exists public.bitacora (
-  id bigint generated always as identity primary key,
-  usuario_id uuid, usuario_email text, usuario_nombre text, rol text, accion text not null, detalle text,
-  creado timestamptz not null default now());
-alter table public.bitacora add column if not exists usuario_nombre text;
-create index if not exists bitacora_creado_idx on public.bitacora (creado desc);
 create table if not exists public.ajustes (clave text primary key, valor jsonb not null default '{}'::jsonb, actualizado timestamptz default now());
 
 -- 2) Perfil automático al registrarse -----------------------------------
@@ -73,7 +65,6 @@ do $$ begin if exists (select 1 from pg_extension where extname='pg_cron') then 
 alter table public.perfiles enable row level security; alter table public.ligas enable row level security;
 alter table public.productos enable row level security; alter table public.carrusel enable row level security;
 alter table public.favoritos enable row level security; alter table public.ajustes enable row level security;
-alter table public.bitacora enable row level security;
 
 -- Catálogo: lo ve cualquiera (también sin cuenta). Lo modifica el personal (empleado Y admin).
 do $$ declare t text; begin
@@ -98,14 +89,12 @@ create policy "perfil_admin" on public.perfiles for all to authenticated using (
 drop policy if exists "favoritos_propios" on public.favoritos;
 create policy "favoritos_propios" on public.favoritos for all to authenticated using (auth.uid() = usuario_id) with check (auth.uid() = usuario_id);
 
--- Bitácora: cada persona solo puede escribir SUS propios eventos; solo el ADMIN puede leerlos.
-drop policy if exists "bitacora_insertar" on public.bitacora; drop policy if exists "bitacora_ver" on public.bitacora;
-create policy "bitacora_insertar" on public.bitacora for insert to authenticated with check (usuario_id = auth.uid());
-create policy "bitacora_ver" on public.bitacora for select to authenticated using (public.es_admin());
-
--- 5) Las fotos NO van a la base: viven en Dropbox (la base solo guarda el enlace).
---    Si antes subiste fotos al almacén de Supabase, quita permisos de escritura del bucket:
-drop policy if exists "img_subir" on storage.objects; drop policy if exists "img_borrar" on storage.objects;
+-- 5) Almacén de imágenes (opcional: solo si subes fotos desde la galería del panel) --------
+insert into storage.buckets (id, name, public) values ('imagenes', 'imagenes', true) on conflict (id) do update set public = true;
+drop policy if exists "img_leer" on storage.objects; drop policy if exists "img_subir" on storage.objects; drop policy if exists "img_borrar" on storage.objects;
+create policy "img_leer"   on storage.objects for select using (bucket_id = 'imagenes');
+create policy "img_subir"  on storage.objects for insert to authenticated with check (bucket_id = 'imagenes' and public.es_personal());
+create policy "img_borrar" on storage.objects for delete to authenticated using (bucket_id = 'imagenes' and public.es_personal());
 
 -- 6) Datos iniciales (solo si faltan) -------------------------------------
 insert into public.ligas (clave, nombre, logo, orden) values

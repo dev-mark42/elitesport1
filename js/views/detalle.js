@@ -2,7 +2,7 @@
 import { S, producto, ligaNombre } from '../db.js';
 import { esc, bs, ico, img, miniatura, normalizarImagen, toast } from '../util.js';
 import { ligaIco, ordenarTallas } from './comun.js';
-import { agregar, abrirWA, mensajeWA, resumenPedido, favs, toggleFav } from '../pedido.js';
+import { agregar, abrirWA, mensajeWA, favs, toggleFav } from '../pedido.js';
 import { requerirLogin, abrirCarrito } from '../nav.js';
 import { logueado } from '../auth.js';
 
@@ -79,7 +79,7 @@ export const acciones = {
         if (!suma()) return toast('Elige al menos una talla y la cantidad', 'warn');
         if (requerirLogin({ accion: 'add', id: p.id, sel: { ...d.sel } })) return;
         const fl = ordenarTallas(Object.keys(d.sel)).map(t => ({ talla: t, cant: d.sel[t], sub: d.sel[t] * p.precio })), total = fl.reduce((a, f) => a + f.sub, 0);
-        const ped = { grupos: [{ p, filas: fl, sub: total }], total, unidades: suma() }; abrirWA(mensajeWA(ped), resumenPedido(ped)); toast('Abriendo WhatsApp con tu pedido…', 'info');
+        abrirWA(mensajeWA({ grupos: [{ p, filas: fl, sub: total }], total, unidades: suma() })); toast('Abriendo WhatsApp con tu pedido…', 'info');
     },
     'det-fav': () => {
         const p = producto(d.id); if (!p) return;

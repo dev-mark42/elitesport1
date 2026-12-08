@@ -11,7 +11,7 @@ function hero() {
     return `<section class="hero" aria-roledescription="carrusel" aria-label="Promociones">
   <div class="hero-t" id="heroT">${sl.map((s, k) => {
         const u = miniatura(s.img, 1400), d = normalizarImagen(s.img);
-        return `<article class="slide ${k ? '' : 'on'} ${d ? 'amp' : ''}" ${u ? `style="background-image:url('${esc(u)}')" data-alt="${esc(d)}"` : ''} ${d ? `data-full="${esc(d)}" role="button" tabindex="0" aria-label="Ampliar imagen: ${esc(s.titulo)}"` : ''}>${d ? `<span class="ampi">${ico('expandir')}</span>` : ''}<div class="slide-in"><span class="badge">${esc(s.badge || 'ELITE SPORT')}</span><h2>${esc(s.titulo)}</h2><p>${esc(s.texto)}</p><a class="btn btn-neon" href="#/catalogo">Ver catálogo ${ico('flecha')}</a></div></article>`;
+        return `<article class="slide ${k ? '' : 'on'}" ${u ? `style="background-image:url('${esc(u)}')" data-alt="${esc(d)}"` : ''}><div class="slide-in"><span class="badge">${esc(s.badge || 'ELITE SPORT')}</span><h2>${esc(s.titulo)}</h2><p>${esc(s.texto)}</p><a class="btn btn-neon" href="#/catalogo">Ver catálogo ${ico('flecha')}</a></div></article>`;
     }).join('')}</div>
   ${sl.length > 1 ? `<div class="dots">${sl.map((_, k) => `<button type="button" class="${k ? '' : 'on'}" data-i="${k}" aria-label="Ir al anuncio ${k + 1}"></button>`).join('')}</div>` : ''}</section>`;
 }
@@ -26,9 +26,6 @@ function activarHero(raiz) {
     const marcar = () => { const i = Math.round(t.scrollLeft / (t.clientWidth || 1)); sl.forEach((s, k) => s.classList.toggle('on', k === i)); pts.forEach((p, k) => p.classList.toggle('on', k === i)); return i; };
     t.addEventListener('scroll', () => requestAnimationFrame(marcar), { passive: true });
     pts.forEach(p => p.addEventListener('click', () => ir(+p.dataset.i)));
-    const abrirLb = s => { const lb = document.getElementById('lb'), im = lb.querySelector('img'); im.dataset.probada = ''; im.dataset.alt = s.dataset.full; im.src = miniatura(s.dataset.full, 1600) || s.dataset.full; lb.classList.add('on'); };
-    t.addEventListener('click', e => { const s = e.target.closest('.slide.amp'); if (s && !e.target.closest('a,button')) abrirLb(s); });
-    t.addEventListener('keydown', e => { const s = e.target.closest('.slide.amp'); if (s && e.target === s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirLb(s); } });
     if (sl.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const auto = () => { clearInterval(timer); timer = setInterval(() => { if (document.hidden || !t.isConnected) return; ir((marcar() + 1) % sl.length); }, 6000); };
         auto(); raiz.querySelector('.hero').addEventListener('pointerdown', () => clearInterval(timer)); raiz.querySelector('.hero').addEventListener('pointerleave', auto);
@@ -42,7 +39,7 @@ export function inicio(raiz) {
   <nav class="strip" aria-label="Ligas">${Object.entries(S.ligas).map(([k, l]) => `<a class="lg" href="#/catalogo/${esc(k)}">${ligaIco(k, 46)}<span>${esc(l.n)}</span></a>`).join('')}<a class="lg" href="#/catalogo">${ico('trofeo')}<span>Ver todo</span></a></nav>
   <h2 class="sec">${ico('camisa')} Lo más nuevo <a class="mas" href="#/catalogo">Ver todo ${ico('flecha')}</a></h2>
   <div class="rail" id="rail">${S.listo ? (nuevos.length ? nuevos.map((p, i) => tarjeta(p, i, i < 2)).join('') : '<p class="t-m">Pronto habrá productos nuevos.</p>') : esqueletos(4)}</div>
-  <a class="cta-s mt2" href="${esc(enlaceWA('Hola Elite Sport, quisiera consultar por una camiseta.'))}" target="_blank" rel="noopener">${ico('whatsapp')}<span><b>¿Dudas? Escríbenos</b><small>Te atendemos por WhatsApp</small></span>${ico('flecha')}</a>
+  <div class="cta mt3"><h3>¿Listo para vestir tus colores?</h3><p class="sm">Arma tu pedido y lo coordinamos por WhatsApp.</p><a class="btn" href="${esc(enlaceWA('Hola Elite Sport, quisiera consultar por una camiseta.'))}" target="_blank" rel="noopener">${ico('whatsapp')} Hablar con un asesor</a></div>
   ${pie()}</div>`;
     activarHero(raiz);
 }

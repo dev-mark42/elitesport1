@@ -6,7 +6,7 @@ import { $, $$, esc, ico, toast, normalizarImagen, leerLS } from './util.js';
 import { favs, toggleFav, traerFavs, limpiarFavs } from './pedido.js';
 import { requerirLogin } from './nav.js';
 import { inicio, salirInicio } from './views/inicio.js';
-import { catalogo, pintarLista, limpiarFiltros } from './views/catalogo.js';
+import { catalogo, pintarLista } from './views/catalogo.js';
 import { contacto } from './views/contacto.js';
 import { vistaLogin, acciones as accLogin } from './views/login.js';
 import { tarjeta, esqueletos, pie } from './views/comun.js';
@@ -40,12 +40,12 @@ const NAV = [['inicio', 'Inicio', 'casa'], ['catalogo', 'Catálogo', 'camisa'], 
 function montarShell() {
     $('#top').innerHTML = `<a class="brand" href="#/inicio" aria-label="Elite Sport · Inicio"><img class="js-logo" src="assets/img/logo-128.png" alt="" width="46" height="46"><span class="js-marca">ELITE <b>SPORT</b></span></a>
   <nav class="nav" aria-label="Menú principal">${NAV.map(n => `<a class="pill" data-n="${n[0]}" href="#/${n[0]}">${n[1]}</a>`).join('')}</nav>
-  <div class="tools"><button type="button" class="musica" id="btnMusica" aria-label="Música"></button><button type="button" class="btn-ico sig hide" id="btnSig" aria-label="Siguiente canción" title="Siguiente canción">${ico('siguiente')}</button>
-    <button type="button" class="btn-ico js-tema dsk" data-a="tema" aria-label="Cambiar tema"></button>
-    <button type="button" class="carro" data-a="abrir-carrito" aria-label="Abrir carrito">${ico('carrito')}<span class="carro-t">Carrito</span><span class="cnt js-cart hide">0</span></button>
+  <div class="tools"><button type="button" class="btn-ico" id="btnMusica" aria-label="Música"></button>
+    <button type="button" class="btn-ico js-tema" data-a="tema" aria-label="Cambiar tema"></button>
+    <button type="button" class="btn-ico" data-a="abrir-carrito" aria-label="Carrito">${ico('carrito')}<span class="cnt js-cart hide">0</span></button>
     <button type="button" class="btn-ico" data-a="menu" aria-label="Mi cuenta" id="btnUser">${ico('usuario')}</button></div>`;
     $('#bnav').innerHTML = NAV.map(n => `<a data-n="${n[0]}" href="#/${n[0]}">${ico(n[2])}${n[1]}</a>`).join('');
-    $('#btnMusica').innerHTML = ico('silencio'); pintarTema(); Car.pintarContador();
+    $('#btnMusica').innerHTML = ico('vol'); pintarTema(); Car.pintarContador();
     const dust = $('.bg-dust'), k = matchMedia('(min-width:992px)').matches ? 22 : 9;
     for (let i = 0; i < k; i++) { const s = document.createElement('i'), t = 3 + Math.random() * 6; s.style.cssText = `left:${Math.random() * 100}%;width:${t}px;height:${t}px;animation-duration:${10 + Math.random() * 16}s;animation-delay:${-Math.random() * 20}s`; dust.appendChild(s); }
 }
@@ -78,7 +78,7 @@ async function pintar(seg, arg, forzar = false) {
 
 async function ir() {
     let { seg, arg } = parse();
-    Car.cerrar(); cerrarMenu(); Car.pintarContador();
+    Car.cerrar(); cerrarMenu();
     if (seg === 'producto') {
         if (!clave) await pintar('inicio', '');
         Det.mostrarDetalle(+arg); snapDet = JSON.stringify(producto(+arg) || null); navegados++; return;
@@ -104,8 +104,8 @@ function actualizarVista() {
 function abrirMenu() {
     const c = $('#capa-menu'), u = getUsuario();
     c.innerHTML = `<div class="vel" data-a="menu-cerrar"></div><div class="menu" role="dialog" aria-label="Mi cuenta">${u
-        ? `<b class="ell" style="display:block">${esc(u.nombre)}</b><small class="t-g ell" style="display:block">${esc(u.email)}</small>${esStaff() ? `<a class="btn btn-neon mt2" href="#/admin" data-a="menu-cerrar">${ico('engranaje')} Panel de administración</a>` : ''}<a class="btn btn-ghost" href="#/favoritos" data-a="menu-cerrar">${ico('corazon')} Mis favoritos</a><button type="button" class="btn btn-ghost" data-a="abrir-carrito">${ico('carrito')} Mi carrito</button><button type="button" class="btn btn-ghost js-tema-txt" data-a="tema">${ico('luna')} Cambiar tema claro/oscuro</button><button type="button" class="btn btn-del" data-a="salir">${ico('salir')} Cerrar sesión</button>`
-        : `<p class="sm t-m">Navegas como invitado. Para hacer pedidos necesitas una cuenta.</p><a class="btn btn-neon mt2" href="#/login" data-a="menu-cerrar">${ico('usuario')} Ingresar / Registrarme</a><button type="button" class="btn btn-ghost" data-a="tema">${ico('luna')} Cambiar tema claro/oscuro</button>`}</div>`;
+        ? `<b class="ell" style="display:block">${esc(u.nombre)}</b><small class="t-g ell" style="display:block">${esc(u.email)}</small>${esStaff() ? `<a class="btn btn-neon mt2" href="#/admin" data-a="menu-cerrar">${ico('engranaje')} Panel de administración</a>` : ''}<a class="btn btn-ghost" href="#/favoritos" data-a="menu-cerrar">${ico('corazon')} Mis favoritos</a><button type="button" class="btn btn-ghost" data-a="abrir-carrito">${ico('carrito')} Mi carrito</button><button type="button" class="btn btn-del" data-a="salir">${ico('salir')} Cerrar sesión</button>`
+        : `<p class="sm t-m">Navegas como invitado. Para hacer pedidos necesitas una cuenta.</p><a class="btn btn-neon mt2" href="#/login" data-a="menu-cerrar">${ico('usuario')} Ingresar / Registrarme</a>`}</div>`;
     c.classList.add('on');
 }
 function cerrarMenu() { const c = $('#capa-menu'); c.classList.remove('on'); c.innerHTML = ''; }
@@ -118,7 +118,6 @@ const A = {
     'menu-cerrar': () => cerrarMenu(),
     'abrir-carrito': () => { cerrarMenu(); Car.abrir(); },
     salir: async () => { cerrarMenu(); await logout(); limpiarFavs(); toast('Sesión cerrada', 'info'); location.hash = '#/inicio'; },
-    'limpiar-filtros': () => limpiarFiltros(app),
     reintentar: async () => { await refrescar(); actualizarVista(); },
     fav: (el, e) => {
         e.preventDefault(); e.stopPropagation(); const id = +el.dataset.id;
@@ -169,7 +168,7 @@ function arrancar() {
     vigilar(actualizarVista);
     const reposo = window.requestIdleCallback || (f => setTimeout(f, 600));
     reposo(() => {
-        iniciarMusica($('#btnMusica'), $('#btnSig'));
+        iniciarMusica($('#btnMusica'));
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => { });
         validarSesion().then(traerFavs);
     });

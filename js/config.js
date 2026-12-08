@@ -6,15 +6,15 @@ export const WHATSAPP = '59162072154';
 export const SUPABASE_URL = 'https://mogyzqznpcpwsuzcujyj.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_3WMaNpvU3F-DJCB4yDEvBA_XVpH88qr';
 
-// Subida de fotos a Dropbox: la hace una función segura de Supabase (el token de Dropbox NUNCA va en el código del sitio).
-export const FUNCION_DROPBOX = SUPABASE_URL + '/functions/v1/subir-dropbox';
+// "admin" se completa como admin@elitesport.com en la pestaña Personal
+export const ADMIN_EMAIL_DOMINIO = '@elitesport.com';
 
 // Las fotos de Dropbox pesan varios MB. Con esto se sirven reducidas (WebP) por un proxy gratuito de imágenes
 // (images.weserv.nl). Si el proxy falla, la app carga automáticamente la imagen original. Pon false para desactivarlo.
 export const PROXY_IMAGENES = true;
 
 // Productos por página en el catálogo
-export const POR_PAGINA = { movil: 6, escritorio: 12 };
+export const POR_PAGINA = { movil: 8, escritorio: 12 };
 
 // Tallas disponibles al crear productos (adultos y niños por edad)
 export const TALLAS = {
