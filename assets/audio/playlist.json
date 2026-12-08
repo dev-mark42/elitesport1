@@ -1,0 +1,6 @@
+{
+  "canciones": [
+    { "archivo": "musica.mp3", "titulo": "Estadio" },
+    { "archivo": "musica2.mp3", "titulo": "Tarde de Clásico" }
+  ]
+}

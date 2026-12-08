@@ -1,14 +1,15 @@
 // Carrito lateral: productos agrupados con sus tallas y cantidades; el pedido se envía a WhatsApp
 import { esc, bs, ico, img, toast, confirmar } from '../util.js';
-import { detalle, cambiar, quitar, vaciar, contar, mensajeWA, abrirWA } from '../pedido.js';
+import { detalle, cambiar, quitar, vaciar, contar, mensajeWA, abrirWA, resumenPedido } from '../pedido.js';
 import { requerirLogin } from '../nav.js';
 import { logueado } from '../auth.js';
 
 const cont = () => document.getElementById('capa-car');
 
 export function pintarContador() {
-    const n = contar();
+    const n = contar(), f = document.getElementById('fab');
     document.querySelectorAll('.js-cart').forEach(b => { b.textContent = n; b.classList.toggle('hide', !n); });
+    if (f) { const t = n ? detalle().total : 0; f.classList.toggle('hide', !n || location.hash.startsWith('#/login')); f.innerHTML = `${ico('carrito')}<span><b>${n}</b> ${n === 1 ? 'prenda' : 'prendas'} · ${bs(t)}</span>`; }
 }
 export function dibujarCarrito() {
     pintarContador();
@@ -38,6 +39,6 @@ export const acciones = {
     'car-enviar': () => {
         const d = detalle(); if (!d.grupos.length) return toast('Tu carrito está vacío', 'warn');
         if (!logueado()) return requerirLogin({ accion: 'carrito' });
-        abrirWA(mensajeWA(d)); toast('Abriendo WhatsApp con tu pedido…', 'info');
+        abrirWA(mensajeWA(d), resumenPedido(d)); toast('Abriendo WhatsApp con tu pedido…', 'info');
     }
 };

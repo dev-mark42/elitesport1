@@ -1,6 +1,6 @@
 // Sesión de usuarios con Supabase Auth. El SDK (~100 KB) se descarga SOLO cuando hace falta (login, panel, favoritos),
 // así los visitantes que solo miran el catálogo no pagan ese peso.
-import { SUPABASE_URL, SUPABASE_KEY, ADMIN_EMAIL_DOMINIO } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { guardarLS, leerLS } from './util.js';
 
 const KU = 'es:usuario';
@@ -18,6 +18,14 @@ export async function sdk() {
     return cargando;
 }
 
+/** Bitácora: queda registrado quién hizo qué y cuándo (solo el administrador puede leerla). Nunca debe romper la app. */
+export async function registrarEvento(accion, detalle = '') {
+    try {
+        const u = getUsuario(); if (!u) return;
+        const c = await sdk();
+        await c.from('bitacora').insert({ usuario_id: u.id, usuario_email: u.email, usuario_nombre: u.nombre, rol: u.rol, accion, detalle: String(detalle).slice(0, 600) });
+    } catch { /* silencioso */ }
+}
 export const getUsuario = () => leerLS(KU, null);
 export const logueado = () => !!getUsuario();
 export const rol = () => getUsuario()?.rol || '';
@@ -48,14 +56,13 @@ export async function registrar({ nombre, email, tel, pass }) {
         if (error) return { ok: false, msg: traducir(error.message) };
         if (data.user && data.user.identities && !data.user.identities.length) return { ok: false, msg: 'Ese correo ya está registrado' };
         if (!data.session) return { ok: true, pendiente: true, msg: 'Cuenta creada. Revisa tu correo para confirmarla y luego ingresa.' };
-        const p = await perfil(c, data.user);
-        return { ok: true, u: guardarSesion(data.user, p.error ? { nombre: nombre.trim(), rol: 'cliente', tel } : p) };
+        const p = await perfil(c, data.user), u = guardarSesion(data.user, p.error ? { nombre: nombre.trim(), rol: 'cliente', tel } : p); registrarEvento('registro', 'Cuenta nueva creada');
+        return { ok: true, u };
     } catch { return SIN_RED; }
 }
 
 export async function login(user, pass, { personal = false } = {}) {
-    let email = user.trim().toLowerCase();
-    if (personal && !email.includes('@')) email += ADMIN_EMAIL_DOMINIO;
+    const email = user.trim().toLowerCase();
     try {
         const c = await sdk();
         const { data, error } = await c.auth.signInWithPassword({ email, password: pass });
@@ -63,7 +70,8 @@ export async function login(user, pass, { personal = false } = {}) {
         const p = await perfil(c, data.user);
         if (p.error) { await c.auth.signOut().catch(() => { }); return { ok: false, msg: 'Error de base de datos: ' + p.error + ' (¿ejecutaste actualizar_base_de_datos.sql?)' }; }
         if (personal && !['admin', 'empleado'].includes(p.rol)) { await c.auth.signOut().catch(() => { }); return { ok: false, msg: 'Esta cuenta no tiene permisos de administrador ni de empleado' }; }
-        return { ok: true, u: guardarSesion(data.user, p) };
+        const u = guardarSesion(data.user, p); registrarEvento('ingreso', personal ? 'Ingreso al panel de personal' : 'Inició sesión');
+        return { ok: true, u };
     } catch { return SIN_RED; }
 }
 
@@ -81,6 +89,7 @@ export async function validarSesion() {
 
 export async function logout() {
     const tenia = !!getUsuario();
+    if (tenia) await Promise.race([registrarEvento('salida', 'Cerró sesión'), new Promise(r => setTimeout(r, 1200))]);
     localStorage.removeItem(KU);
     try { if (tenia || cliente) { const c = await sdk(); await Promise.race([c.auth.signOut({ scope: 'local' }), new Promise(r => setTimeout(r, 1500))]); } } catch { /* da igual */ }
     document.dispatchEvent(new CustomEvent('auth:cambio'));

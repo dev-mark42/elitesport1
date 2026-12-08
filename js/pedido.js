@@ -2,7 +2,7 @@
 import { WHATSAPP, ORDEN_TALLAS } from './config.js';
 import { S, producto, ligaNombre } from './db.js';
 import { bs, guardarLS, leerLS } from './util.js';
-import { getUsuario, sdk } from './auth.js';
+import { getUsuario, sdk, registrarEvento } from './auth.js';
 
 const KC = 'es:carrito', KF = 'es:favs';
 const avisar = () => document.dispatchEvent(new CustomEvent('carrito:cambio'));
@@ -57,11 +57,14 @@ export function mensajeWA(d, u = getUsuario()) {
     L.push('', `💰 *TOTAL: ${bs(d.total)}* (${d.unidades} ${d.unidades === 1 ? 'prenda' : 'prendas'})`, '', 'Quedo atento a la confirmación y a los datos de entrega. ¡Gracias!');
     return L.join('\n');
 }
-export function abrirWA(texto) {
+export function abrirWA(texto, resumen = '') {
+    if (resumen) registrarEvento('pedido_whatsapp', resumen);
     const url = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
     const w = window.open(url, '_blank', 'noopener');
     if (!w) location.href = url;   // si el navegador bloquea la ventana nueva, abre en la misma pestaña
 }
+/** Resumen corto del pedido para la bitácora */
+export const resumenPedido = d => d.grupos.map(x => `${x.p.titulo}: ` + x.filas.map(f => `${f.talla}×${f.cant}`).join(', ')).join(' | ') + ` | Total ${bs(d.total)}`;
 export const enlaceWA = texto => `https://wa.me/${WHATSAPP}${texto ? '?text=' + encodeURIComponent(texto) : ''}`;
 
 /* ---------- Favoritos (en el equipo + espejo en la base si hay sesión) ---------- */

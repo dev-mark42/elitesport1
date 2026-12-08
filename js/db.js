@@ -12,7 +12,7 @@ const deFila = r => {
     if (!im.length && r.imagen) im = [r.imagen];
     return {
         id: Number(r.id), titulo: r.titulo || '', precio: Number(r.precio) || 0, anterior: Number(r.precio_anterior) || 0,
-        stock: Number(r.stock) || 0, liga: r.liga || '', temporada: r.temporada || '',
+        stock: Number(r.stock) || 0, liga: r.liga || '', temporada: r.temporada || '', equipo: r.equipo || '', color: r.color || '',
         tallas: Array.isArray(r.tallas) && r.tallas.length ? r.tallas : ['M'], imagenes: im.slice(0, 8),
         descripcion: r.descripcion || '', creado: r.creado ? Date.parse(r.creado) : Number(r.id)
     };
