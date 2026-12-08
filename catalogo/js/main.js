@@ -1,143 +1,176 @@
-// Punto de entrada ÚNICO: un solo index.html con tres pantallas (acceso, tienda, panel admin).
-// Enrutador por hash:  #/tienda/catalogo  ·  #/admin/ligas  ·  (sin sesión siempre se muestra el acceso)
-import { iniciarDispositivo } from '../semana3/02-mobile-first-grid-flexbox/dispositivo.js';
-import { inicializarTema } from '../semana1/01-modo-oscuro/tema.js';
-import { inicializarAnimaciones } from '../semana2/02-carrusel-zoom-animaciones/animaciones.js';
-import { iniciarHidratacion } from '../semana2/01-delegacion-eventos-hidratacion/hidratacion.js';
-import { toast } from '../semana1/05-alertas-toast/alertas.js';
-import { registrarPWA } from '../pwa/pwa.js';
-import { getRol, getUsuario, validarSesion, logout } from './core/auth.js';
-import { sb, bdActiva } from './core/bd.js';
-import { sincronizarLigas } from './core/almacen.js';
-import { cargarAjustes, aplicarMarca } from './core/ajustes.js';
-import { REDES } from './core/config.js';
+// Punto de entrada. Arranca SIN pantalla de carga: pinta al instante con lo último guardado y refresca desde la base de datos.
+// Los visitantes entran directo al Inicio; para comprar se pide iniciar sesión.
+import { S, cargarCache, refrescar, vigilar, producto } from './db.js';
+import { logueado, getUsuario, esStaff, logout, validarSesion } from './auth.js';
+import { $, $$, esc, ico, toast, normalizarImagen, leerLS } from './util.js';
+import { favs, toggleFav, traerFavs, limpiarFavs } from './pedido.js';
+import { requerirLogin } from './nav.js';
+import { inicio, salirInicio } from './views/inicio.js';
+import { catalogo, pintarLista } from './views/catalogo.js';
+import { contacto } from './views/contacto.js';
+import { vistaLogin, acciones as accLogin } from './views/login.js';
+import { tarjeta, esqueletos, pie } from './views/comun.js';
+import * as Det from './views/detalle.js';
+import * as Car from './views/carrito.js';
 import { iniciarMusica } from './musica.js';
-import { iniciarVisor } from './visor.js';
 
-const $ = id => document.getElementById(id);
-const PANT = { login: $('pantalla-login'), tienda: $('pantalla-tienda'), admin: $('pantalla-admin') };
-const CARGA = { login: () => import('./views/login.js'), tienda: () => import('./views/catalogo.js'), admin: () => import('./views/admin.js') };
-const TITULO = { login: 'Elite Sport | Ingresar', tienda: 'Elite Sport | Tienda de camisetas de fútbol', admin: 'Admin | Elite Sport' };
-const modulos = {};
-let actual = null, ocupado = false;
+const app = $('#app');
+let clave = '', navegados = 0, snapDet = '', tuvoCache = false;
 
-function destino() {
-    const [, p = '', v = ''] = location.hash.split('/'), rol = getRol();
-    if (location.hash.startsWith('#/login') && (!rol || getUsuario().invitado)) return { pant: 'login', vista: '' };
-    if (!rol) return location.hash.startsWith('#/login') ? { pant: 'login', vista: '' } : { pant: 'tienda', vista: p === 'tienda' ? v : '' };   // entra directo al catálogo; el acceso es opcional
-    if (rol === 'admin' || rol === 'empleado') return p === 'tienda' ? { pant: 'tienda', vista: v } : { pant: 'admin', vista: p === 'admin' ? v : '' };
-    return { pant: 'tienda', vista: p === 'tienda' ? v : '' };
+/* ---------- Marca (nombre, logo, color) desde la base de datos ---------- */
+function aplicarMarca() {
+    const m = S.ajustes.marca || {}, [a, ...r] = (m.nombre || 'ELITE SPORT').trim().split(/\s+/);
+    $$('.js-marca').forEach(e => { e.innerHTML = r.length ? `${esc(a)} <b>${esc(r.join(' '))}</b>` : esc(a); });
+    const logo = normalizarImagen(m.logo) || 'assets/img/logo-128.png';
+    $$('.js-logo').forEach(i => { if (i.getAttribute('src') !== logo) i.src = logo; });
+    let st = $('#estiloMarca'); if (!st) { st = document.createElement('style'); st.id = 'estiloMarca'; document.head.appendChild(st); }
+    st.textContent = /^#[0-9a-f]{6}$/i.test(m.acento || '') ? `:root,html[data-tema=claro]{--g:${m.acento};--gtxt:${m.acento}}` : '';
 }
 
-function liberarPantalla() {
-    document.querySelectorAll('.modal.show').forEach(el => { try { bootstrap.Modal.getInstance(el)?.dispose(); } catch { } el.classList.remove('show'); el.style.display = 'none'; el.removeAttribute('aria-modal'); });
-    document.querySelectorAll('.offcanvas.show').forEach(el => { try { bootstrap.Offcanvas.getInstance(el)?.dispose(); } catch { } el.classList.remove('show'); });
-    document.querySelectorAll('.modal-backdrop, .offcanvas-backdrop, .wipe').forEach(el => el.remove());
-    document.querySelector('#modalZoom')?.classList.remove('on');
-    document.body.classList.remove('modal-open', 'no-scroll');
-    document.body.style.removeProperty('overflow'); document.body.style.removeProperty('padding-right');
-    document.documentElement.style.removeProperty('overflow');
+/* ---------- Tema ---------- */
+function pintarTema() {
+    const claro = document.documentElement.dataset.tema === 'claro';
+    $$('.js-tema').forEach(b => { b.innerHTML = ico(claro ? 'sol' : 'luna'); });
+    $('meta[name=theme-color]').content = claro ? '#eafbef' : '#030705';
+}
+const alternarTema = () => { const c = document.documentElement.dataset.tema !== 'claro'; document.documentElement.dataset.tema = c ? 'claro' : 'oscuro'; try { localStorage.setItem('es:tema', c ? 'claro' : 'oscuro'); } catch { } pintarTema(); };
+
+/* ---------- Estructura fija: cabecera y barra inferior ---------- */
+const NAV = [['inicio', 'Inicio', 'casa'], ['catalogo', 'Catálogo', 'camisa'], ['favoritos', 'Favoritos', 'corazon'], ['contacto', 'Contacto', 'correo']];
+function montarShell() {
+    $('#top').innerHTML = `<a class="brand" href="#/inicio" aria-label="Elite Sport · Inicio"><img class="js-logo" src="assets/img/logo-128.png" alt="" width="46" height="46"><span class="js-marca">ELITE <b>SPORT</b></span></a>
+  <nav class="nav" aria-label="Menú principal">${NAV.map(n => `<a class="pill" data-n="${n[0]}" href="#/${n[0]}">${n[1]}</a>`).join('')}</nav>
+  <div class="tools"><button type="button" class="btn-ico" id="btnMusica" aria-label="Música"></button>
+    <button type="button" class="btn-ico js-tema" data-a="tema" aria-label="Cambiar tema"></button>
+    <button type="button" class="btn-ico" data-a="abrir-carrito" aria-label="Carrito">${ico('carrito')}<span class="cnt js-cart hide">0</span></button>
+    <button type="button" class="btn-ico" data-a="menu" aria-label="Mi cuenta" id="btnUser">${ico('usuario')}</button></div>`;
+    $('#bnav').innerHTML = NAV.map(n => `<a data-n="${n[0]}" href="#/${n[0]}">${ico(n[2])}${n[1]}</a>`).join('');
+    $('#btnMusica').innerHTML = ico('vol'); pintarTema(); Car.pintarContador();
+    const dust = $('.bg-dust'), k = matchMedia('(min-width:992px)').matches ? 22 : 9;
+    for (let i = 0; i < k; i++) { const s = document.createElement('i'), t = 3 + Math.random() * 6; s.style.cssText = `left:${Math.random() * 100}%;width:${t}px;height:${t}px;animation-duration:${10 + Math.random() * 16}s;animation-delay:${-Math.random() * 20}s`; dust.appendChild(s); }
+}
+function marcarNav(seg) { $$('[data-n]').forEach(a => a.classList.toggle('on', a.dataset.n === seg)); }
+
+/* ---------- Favoritos ---------- */
+function vistaFavs(r) {
+    const l = S.productos.filter(p => favs().includes(p.id));
+    r.innerHTML = `<div class="view"><h2 class="sec">${ico('corazon')} Mis favoritos</h2><div class="grid">${!S.listo ? esqueletos(4) : l.length ? l.map((p, i) => tarjeta(p, i, i < 4)).join('') : `<div class="vacio">${ico('corazon')}<h3>Aún no tienes favoritos</h3><p class="sm">Toca el corazón de una camiseta para guardarla.</p><a class="btn btn-neon mt2" href="#/catalogo">Ver catálogo</a></div>`}</div>${pie()}</div>`;
 }
 
-async function mostrar() {
-    if (ocupado) return; ocupado = true;
-    try {
-        const d = destino();
-        if (d.pant !== actual) {
-            liberarPantalla();
-            Object.entries(PANT).forEach(([k, el]) => { el.hidden = k !== d.pant; });
-            actual = d.pant; document.title = TITULO[d.pant];
-            if (!modulos[d.pant]) modulos[d.pant] = (await CARGA[d.pant]()).default();
-            const m = await modulos[d.pant]; await m?.entrar?.();
-            window.scrollTo(0, 0);
-        }
-        const m = await modulos[d.pant];
-        if (d.pant === 'login') { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
-        else if (!location.hash.startsWith('#/' + d.pant)) history.replaceState(null, '', '#/' + d.pant);
-        if (d.pant !== 'login') m?.mostrarVista?.(d.vista || (d.pant === 'tienda' ? 'inicio' : ''));
-    } catch (e) { console.error(e); toast('Ocurrió un error al cargar la pantalla', 'error'); }
-    finally { ocupado = false; }
+/* ---------- Enrutador ---------- */
+const TITULO = { inicio: 'Elite Sport | Camisetas de fútbol', catalogo: 'Catálogo | Elite Sport', favoritos: 'Favoritos | Elite Sport', contacto: 'Contacto | Elite Sport', login: 'Ingresar | Elite Sport', admin: 'Panel | Elite Sport' };
+const parse = () => { const [, seg = 'inicio', arg = ''] = (location.hash.split('?')[0]).split('/'); return { seg: seg || 'inicio', arg }; };
+
+async function pintar(seg, arg, forzar = false) {
+    const k = seg + '/' + (seg === 'admin' ? arg : '');
+    if (k === clave && !forzar) return;
+    const cambioVista = seg !== clave.split('/')[0];
+    clave = k; salirInicio(); document.title = TITULO[seg] || TITULO.inicio; marcarNav(seg);
+    $('#bnav').classList.toggle('hide', seg === 'login');
+    if (seg === 'catalogo') catalogo(app, arg || (cambioVista ? 'todas' : undefined));
+    else if (seg === 'favoritos') vistaFavs(app);
+    else if (seg === 'contacto') contacto(app);
+    else if (seg === 'login') vistaLogin(app);
+    else if (seg === 'admin') { const m = await import('./views/admin.js'); Object.assign(A, m.acciones); await m.admin(app, arg); }
+    else inicio(app);
+    if (!forzar) window.scrollTo(0, 0);
 }
 
-// ==========================================
-// CONTROL DE ANIMACIONES (Por defecto APAGADAS)
-// ==========================================
-function iniciarControlAnimaciones() {
-    // Por defecto: apagadas en celular/tablet, encendidas en laptop
-    const esLaptop = document.documentElement.dataset.dispositivo === 'laptop';
-    const guardado = localStorage.getItem('eliteAnimaciones');
-    const activadas = guardado === null ? !matchMedia('(prefers-reduced-motion: reduce)').matches : guardado === '1';
-
-    document.body.classList.toggle('animaciones-on', activadas);
-    document.body.classList.toggle('animaciones-off', !activadas);
-
-    const btn = $('btnAnimaciones');
-    if (btn) {
-        const pintar = () => {
-            const on = document.body.classList.contains('animaciones-on');
-            btn.setAttribute('aria-pressed', String(on));
-            btn.textContent = on ? '✨ Animaciones: ON' : '🔇 Animaciones: OFF';
-        };
-        pintar();
-
-        btn.addEventListener('click', () => {
-            const on = !document.body.classList.contains('animaciones-on');
-            document.body.classList.toggle('animaciones-on', on);
-            document.body.classList.toggle('animaciones-off', !on);
-            localStorage.setItem('eliteAnimaciones', on ? '1' : '0');
-            pintar();
-            toast(on ? 'Animaciones encendidas ✨' : 'Animaciones apagadas 🔇', 'info');
-        });
+async function ir() {
+    let { seg, arg } = parse();
+    Car.cerrar(); cerrarMenu();
+    if (seg === 'producto') {
+        if (!clave) await pintar('inicio', '');
+        Det.mostrarDetalle(+arg); snapDet = JSON.stringify(producto(+arg) || null); navegados++; return;
     }
+    Det.ocultarDetalle();
+    if (seg === 'favoritos' && requerirLogin({ accion: 'ver-favs' }, 'Inicia sesión para ver tus favoritos')) return;
+    if (seg === 'admin' && !esStaff()) { toast('Ingresa con tu cuenta de personal', 'info'); location.hash = '#/login'; return; }
+    if (seg === 'login' && logueado()) { location.hash = esStaff() ? '#/admin' : '#/inicio'; return; }
+    if (!['inicio', 'catalogo', 'favoritos', 'contacto', 'login', 'admin'].includes(seg)) { seg = 'inicio'; arg = ''; }
+    await pintar(seg, arg); navegados++;
 }
 
-
-async function arrancar() {
-    iniciarDispositivo();
-
-    // Control de animaciones (por defecto apagadas en celular/tablet, encendidas en laptop)
-    iniciarControlAnimaciones();
-
-    window.irLogin = () => { document.querySelectorAll('.modal.show').forEach(el => bootstrap.Modal.getInstance(el)?.hide()); liberarPantalla(); location.hash = '#/login'; if (getRol()) { actual = null; mostrar(); } };
-    window.logout = async () => {
-        liberarPantalla(); sessionStorage.setItem('eliteIrLogin', '1');
-        try { await logout(); } catch { }
-    };
-    const esVisitante = () => !getRol() || getUsuario().invitado;
-    const ajustarCuenta = () => {
-        const v = esVisitante();
-        document.querySelectorAll('[data-bs-target="#modalPerfil"]').forEach(b => {
-            b.dataset.visitante = v ? '1' : '';
-            if (b.classList.contains('btn-neon')) b.innerHTML = v ? '<i class="fa-solid fa-right-to-bracket"></i> Iniciar sesión' : '<i class="fa-solid fa-user"></i> Mi cuenta';
-            b.setAttribute('aria-label', v ? 'Iniciar sesión' : 'Mi cuenta');
-        });
-    };
-    document.addEventListener('click', e => { const b = e.target.closest('[data-bs-target="#modalPerfil"]'); if (b && esVisitante()) { e.preventDefault(); e.stopPropagation(); window.irLogin(); } }, true);
-    document.addEventListener('auth:cambio', () => setTimeout(ajustarCuenta, 50)); setTimeout(ajustarCuenta, 300); setTimeout(ajustarCuenta, 1500);
-    sincronizarLigas();
-    inicializarTema();
-    inicializarAnimaciones();
-    registrarPWA();
-
-    let ultimoAviso = 0;
-    document.addEventListener('bd:error', e => { if (Date.now() - ultimoAviso > 4000) { ultimoAviso = Date.now(); toast(e.detail, 'warn'); } });
-
-    // Accesibilidad por teclado
-    document.addEventListener('keydown', e => {
-        const el = e.target.closest?.('[role="button"]');
-        if (el && (e.key === 'Enter' || e.key === ' ') && !e.target.matches('input,textarea,select,button,a')) { e.preventDefault(); el.click(); }
-    });
-
-    document.querySelectorAll('.js-tiktok,.js-insta,.js-face').forEach(a => { const u = REDES[a.classList.contains('js-tiktok') ? 'tiktok' : a.classList.contains('js-insta') ? 'instagram' : 'facebook']; if (u) { a.href = u; a.hidden = false; } });
-    iniciarMusica(); iniciarVisor();
+/** Cuando llegan datos nuevos de la base: redibuja lo visible sin saltos. */
+function actualizarVista() {
     aplicarMarca();
-    sb().then(() => { const e = $('infoBD'); if (e) e.textContent = bdActiva() ? 'Supabase' : 'sin conexión'; });   // sin esperar: la tienda abre al instante
-    cargarAjustes().catch(() => { });
-    validarSesion().catch(() => { });
+    const { seg } = parse(), s = clave.split('/')[0];
+    if (s === 'catalogo') pintarLista(app); else if (s === 'inicio' || s === 'favoritos' || s === 'contacto') { const y = scrollY; pintar(s, '', true).then(() => scrollTo(0, y)); }
+    if (Det.detalleAbierto()) { const n = JSON.stringify(producto(+parse().arg) || null); if (n !== snapDet) { snapDet = n; Det.dibujarDetalle(); } }
+    Car.dibujarCarrito();
+}
 
-    addEventListener('hashchange', mostrar);
-    document.addEventListener('auth:cambio', () => { actual = null; history.replaceState(null, '', location.pathname + location.search + (sessionStorage.getItem('eliteIrLogin') ? '#/login' : '')); sessionStorage.removeItem('eliteIrLogin'); mostrar(); });
-    await mostrar();
-    iniciarHidratacion();
+/* ---------- Menú de cuenta ---------- */
+function abrirMenu() {
+    const c = $('#capa-menu'), u = getUsuario();
+    c.innerHTML = `<div class="vel" data-a="menu-cerrar"></div><div class="menu" role="dialog" aria-label="Mi cuenta">${u
+        ? `<b class="ell" style="display:block">${esc(u.nombre)}</b><small class="t-g ell" style="display:block">${esc(u.email)}</small>${esStaff() ? `<a class="btn btn-neon mt2" href="#/admin" data-a="menu-cerrar">${ico('engranaje')} Panel de administración</a>` : ''}<a class="btn btn-ghost" href="#/favoritos" data-a="menu-cerrar">${ico('corazon')} Mis favoritos</a><button type="button" class="btn btn-ghost" data-a="abrir-carrito">${ico('carrito')} Mi carrito</button><button type="button" class="btn btn-del" data-a="salir">${ico('salir')} Cerrar sesión</button>`
+        : `<p class="sm t-m">Navegas como invitado. Para hacer pedidos necesitas una cuenta.</p><a class="btn btn-neon mt2" href="#/login" data-a="menu-cerrar">${ico('usuario')} Ingresar / Registrarme</a>`}</div>`;
+    c.classList.add('on');
+}
+function cerrarMenu() { const c = $('#capa-menu'); c.classList.remove('on'); c.innerHTML = ''; }
+
+/* ---------- Acciones (data-a) ---------- */
+const A = {
+    ...Det.acciones, ...Car.acciones, ...accLogin,
+    tema: alternarTema,
+    menu: () => $('#capa-menu').classList.contains('on') ? cerrarMenu() : abrirMenu(),
+    'menu-cerrar': () => cerrarMenu(),
+    'abrir-carrito': () => { cerrarMenu(); Car.abrir(); },
+    salir: async () => { cerrarMenu(); await logout(); limpiarFavs(); toast('Sesión cerrada', 'info'); location.hash = '#/inicio'; },
+    reintentar: async () => { await refrescar(); actualizarVista(); },
+    fav: (el, e) => {
+        e.preventDefault(); e.stopPropagation(); const id = +el.dataset.id;
+        if (requerirLogin({ accion: 'fav', id }, 'Inicia sesión para guardar favoritos')) return;
+        const on = toggleFav(id);
+        $$(`.fav[data-id="${id}"]`).forEach(b => { b.classList.toggle('on', on); b.innerHTML = ico(on ? 'corazon' : 'corazonv'); b.setAttribute('aria-pressed', on); });
+        toast(on ? 'Añadido a favoritos' : 'Quitado de favoritos', on ? 'ok' : 'info');
+        if (clave.startsWith('favoritos')) vistaFavs(app);
+    }
+};
+document.addEventListener('click', e => {
+    if (e.target.closest('#lb')) { $('#lb').classList.remove('on'); return; }
+    const el = e.target.closest('[data-a]'); if (!el) return;
+    const f = A[el.dataset.a]; if (f) f(el, e);
+});
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        if ($('#lb').classList.contains('on')) return $('#lb').classList.remove('on');
+        if ($('#capa-menu').classList.contains('on')) return cerrarMenu();
+        if ($('#capa-car').classList.contains('on')) return Car.cerrar();
+        if (Det.detalleAbierto()) return cerrarDetalle();
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-a]')) { e.preventDefault(); e.target.click(); }
+});
+function cerrarDetalle() { navegados > 1 ? history.back() : location.replace('#/catalogo'); }
+document.addEventListener('det:cerrar', cerrarDetalle);
+document.addEventListener('abrir:carrito', () => Car.abrir());
+document.addEventListener('carrito:cambio', () => Car.dibujarCarrito());
+document.addEventListener('cat:cambio', () => { /* la vista se redibuja desde actualizarVista */ });
+document.addEventListener('favs:cambio', () => { if (clave.startsWith('favoritos')) vistaFavs(app); });
+document.addEventListener('auth:cambio', () => {
+    Car.pintarContador(); const u = getUsuario(), b = $('#btnUser'); if (b) b.style.color = u ? 'var(--gtxt)' : '';
+    const s = clave.split('/')[0];
+    if (!u) { if (s === 'admin' || s === 'favoritos') location.hash = '#/inicio'; }
+});
+addEventListener('hashchange', ir);
+document.addEventListener('dispositivo:cambio', () => { if (clave.startsWith('catalogo')) pintarLista(app); });
+matchMedia('(min-width:992px)').addEventListener?.('change', () => { if (clave.startsWith('catalogo')) pintarLista(app); });
+
+/* ---------- Arranque ---------- */
+function arrancar() {
+    montarShell();
+    tuvoCache = cargarCache();
+    aplicarMarca();
+    document.dispatchEvent(new CustomEvent('auth:cambio'));
+    ir();
+    refrescar().then(cambio => { if (cambio || !tuvoCache) actualizarVista(); });
+    vigilar(actualizarVista);
+    const reposo = window.requestIdleCallback || (f => setTimeout(f, 600));
+    reposo(() => {
+        iniciarMusica($('#btnMusica'));
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => { });
+        validarSesion().then(traerFavs);
+    });
 }
 arrancar();

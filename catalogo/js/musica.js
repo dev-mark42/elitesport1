@@ -1,35 +1,48 @@
-// Música de fondo. Fuentes (sin base de datos):
-//  1) assets/musica/musica.json, ya sea ["a.mp3"] o [{name, artist, url, cover}]
-//  2) detección automática: musica.mp3, musica1.mp3, musica2.mp3 … (solo copia el archivo a assets/musica/)
-const DIR = 'assets/musica/';
-const existe = async u => { try { const r = await fetch(u, { method: 'HEAD', cache: 'no-cache' }); return r.ok; } catch { return false; } };
-async function lista() {
-    const out = [], ya = new Set(), poner = (u, n) => { if (u && !ya.has(u)) { ya.add(u); out.push({ url: u, name: n || u.split('/').pop() }); } };
-    try { const j = await (await fetch(DIR + 'musica.json', { cache: 'no-cache' })).json();
-        (Array.isArray(j) ? j : []).forEach(x => typeof x === 'string' ? poner(x.includes('/') ? x : DIR + x) : poner(x.url ? (x.url.includes('/') ? x.url : DIR + x.url) : '', x.name)); } catch { }
-    const nombres = ['musica.mp3', ...Array.from({ length: 30 }, (_, i) => `musica${i + 1}.mp3`)];
-    const ok = await Promise.all(nombres.map(n => existe(DIR + n)));
-    nombres.forEach((n, i) => ok[i] && poner(DIR + n));
-    const real = await Promise.all(out.map(async x => (await existe(x.url)) ? x : null));
-    return real.filter(Boolean);
+// Música de fondo local con botón para silenciar.
+// Para agregar más canciones: copia los .mp3 a assets/audio/ y añade su ruta a PLAYLIST.
+//  - 1 canción  → se repite sin fin.
+//  - 2 o más    → suenan una tras otra como un mix (con fundido suave) y vuelve a empezar.
+import { ico, toast } from './util.js';
+
+export const PLAYLIST = ['assets/audio/musica.mp3'];
+const VOL = 0.35, KM = 'es:musica';
+let audio, i = 0, quiere = localStorage.getItem(KM) !== 'off', roto = false, fade = null;
+
+const pintar = btn => {
+    const sonando = audio && !audio.paused;
+    btn.innerHTML = ico(sonando ? 'vol' : 'silencio');
+    btn.setAttribute('aria-pressed', String(!!sonando));
+    btn.setAttribute('aria-label', sonando ? 'Silenciar música' : 'Activar música'); btn.title = sonando ? 'Silenciar música' : 'Activar música';
+};
+function suave(a, hasta, ms = 1200) {
+    clearInterval(fade); const d = hasta - a.volume, pasos = Math.max(1, ms / 60);
+    fade = setInterval(() => { a.volume = Math.min(1, Math.max(0, a.volume + d / pasos)); if (Math.abs(a.volume - hasta) < Math.abs(d / pasos) + .001) { a.volume = hasta; clearInterval(fade); } }, 60);
 }
-export async function iniciarMusica() {
-    const b = document.createElement('button'); b.className = 'btn-musica'; b.type = 'button'; b.setAttribute('aria-label', 'Activar o quitar la música');
-    document.body.appendChild(b);
-    const l = await lista(); let i = 0, quiere = localStorage.getItem('eliteMusOff') !== '1';
-    const a = new Audio(); a.volume = .5; a.preload = 'auto';
-    const poner = () => { a.src = l[i].url; a.loop = l.length === 1; b.title = l[i].name; };
-    const pintar = () => { const on = !a.paused; b.innerHTML = on ? '<span>🎵</span><small>Música</small>' : '<span>🔇</span><small>Música</small>'; b.classList.toggle('on', on); };
-    if (!l.length) { b.innerHTML = '<span>🔇</span><small>Sin música</small>'; b.onclick = () => alert('Copia tus mp3 en assets/musica/ (musica.mp3, musica1.mp3, musica2.mp3 …)'); return; }
-    poner();
-    a.onended = () => { i = (i + 1) % l.length; poner(); a.play().catch(() => { }); };
-    a.onerror = () => { if (l.length > 1) { i = (i + 1) % l.length; poner(); a.play().catch(() => { }); } };
-    a.onplay = a.onpause = pintar;
-    b.onclick = e => { e.stopPropagation(); if (a.paused) { quiere = true; localStorage.removeItem('eliteMusOff'); a.play().catch(() => { }); } else { quiere = false; localStorage.setItem('eliteMusOff', '1'); a.pause(); } };
-    pintar();
-    // Intenta sonar al cargar; si el navegador lo bloquea, empieza con el primer toque en cualquier parte.
-    if (quiere) a.play().catch(() => {
-        const arrancar = () => { if (quiere && a.paused) a.play().catch(() => { }); };
-        ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, arrancar, { once: true, passive: true }));
+function cargar(n) { i = (n + PLAYLIST.length) % PLAYLIST.length; audio.src = PLAYLIST[i]; }
+
+export function iniciarMusica(btn) {
+    if (!PLAYLIST.length) { btn.classList.add('hide'); return; }
+    audio = new Audio(); audio.preload = 'none'; audio.volume = VOL;
+    audio.loop = PLAYLIST.length === 1;
+    cargar(0);
+    audio.addEventListener('ended', () => { cargar(i + 1); audio.play().catch(() => { }); });
+    audio.addEventListener('timeupdate', () => { if (PLAYLIST.length > 1 && audio.duration && audio.duration - audio.currentTime < 1.5 && audio.volume > .05) suave(audio, 0, 1400); });
+    audio.addEventListener('playing', () => { if (PLAYLIST.length > 1) { audio.volume = 0; suave(audio, VOL); } pintar(btn); });
+    audio.addEventListener('pause', () => pintar(btn));
+    audio.addEventListener('error', () => { if (roto) return; roto = true; btn.classList.add('hide'); console.warn('No se encontró el archivo de música:', PLAYLIST[i]); });
+    pintar(btn);
+
+    const arrancar = () => { if (!quiere || roto) return; audio.play().catch(() => { }); };
+    // Los navegadores bloquean el sonido automático: si no deja, empieza con el primer toque del visitante.
+    const primerToque = () => { ['pointerdown', 'keydown', 'touchstart'].forEach(ev => removeEventListener(ev, primerToque, true)); arrancar(); };
+    if (quiere) audio.play().catch(() => { ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, primerToque, { capture: true, passive: true })); });
+
+    btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (audio.paused) { quiere = true; localStorage.setItem(KM, 'on'); audio.play().catch(() => toast('Tu navegador bloqueó el sonido. Toca de nuevo.', 'warn')); }
+        else { quiere = false; localStorage.setItem(KM, 'off'); audio.pause(); }
+        pintar(btn);
     });
+    // Respeta al visitante: en segundo plano se pausa y al volver continúa
+    document.addEventListener('visibilitychange', () => { if (document.hidden) audio.pause(); else if (quiere && !roto) audio.play().catch(() => { }); });
 }

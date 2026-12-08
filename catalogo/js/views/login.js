@@ -1,117 +1,56 @@
-// js/views/login.js
-import { registrar, loginCliente, loginAdmin, entrarInvitado, getRol } from '../core/auth.js';
-import { toast } from '../../semana1/05-alertas-toast/alertas.js';
-import { validarFormulario, validacionEnVivo, validarCampo, limpiarValidacion } from '../../semana1/04-validacion-formulario/validaciones.js';
-import { configurarDelegacionEventos as deleg } from '../../semana2/01-delegacion-eventos-hidratacion/delegacion-eventos.js';
-import { sb } from '../core/bd.js'; // Asegúrate de importar el cliente de Supabase
+// Ingresar / Registrarme / Personal. Tras entrar se retoma lo que el cliente quería hacer (agregar al carrito, etc.)
+import { esc, ico, toast } from '../util.js';
+import { login, registrar } from '../auth.js';
+import { tomarPendiente } from '../nav.js';
+import { agregar, toggleFav, traerFavs } from '../pedido.js';
+import { abrirCarrito } from '../nav.js';
 
-const $ = id => document.getElementById(id);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const rL = { lEmail: { req: 1, regex: EMAIL, msg: 'Correo no válido' }, lPass: { req: 1, min: 6 } };
-const rR = { rNombre: { req: 1, min: 3, max: 40, regex: /^[A-Za-zÁ-ÿ' ]+$/, msg: 'Solo letras y espacios' }, rEmail: { req: 1, regex: EMAIL, msg: 'Correo no válido' },
-    rTel: { regex: /^[67]\d{7}$/, msg: 'Celular boliviano de 8 dígitos' }, rPass: { req: 1, min: 6, max: 40 } };
-const rA = { aUser: { req: 1, min: 3 }, aPass: { req: 1, min: 4 } };
-const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const coincide = () => ({ req: 1, regex: new RegExp('^' + esc($('rPass').value) + '$'), msg: 'Las contraseñas no coinciden' });
+const campoPass = (id, ph = 'Mínimo 6 caracteres', ac = 'current-password') => `<div class="pw"><input id="${id}" type="password" class="campo" autocomplete="${ac}" placeholder="${ph}" maxlength="40"><button type="button" class="ojo" data-a="ojo" aria-label="Mostrar contraseña">${ico('ojo')}</button></div>`;
 
-function entrar(rol) {
-    toast(rol === 'admin' ? 'Acceso concedido' : 'Bienvenido a Elite Sport', 'ok');
-    const w = Object.assign(document.createElement('div'), { className: 'wipe' });
-    document.body.appendChild(w);
-    setTimeout(() => { document.dispatchEvent(new CustomEvent('auth:cambio')); setTimeout(() => w.remove(), 700); }, 600);
+function despues(u) {
+    traerFavs();
+    if (['admin', 'empleado'].includes(u.rol)) { location.hash = '#/admin'; return; }
+    const p = tomarPendiente();
+    if (p?.accion === 'add') { const r = agregar(p.id, p.sel); toast(r.ok ? 'Producto agregado a tu carrito' : r.msg, r.ok ? 'ok' : 'warn'); location.hash = '#/inicio'; setTimeout(abrirCarrito, 350); }
+    else if (p?.accion === 'carrito') { location.hash = '#/inicio'; setTimeout(abrirCarrito, 350); }
+    else if (p?.accion === 'fav') { toggleFav(p.id); location.hash = '#/producto/' + p.id; }
+    else location.hash = '#/inicio';
+    toast(`¡Bienvenido, ${u.nombre.split(' ')[0]}!`, 'info');
 }
 
-// --- Nueva función para validar el rol y redirigir ---
-async function redirigirSegunRol() {
-    const cliente = await sb();
-    if (!cliente) {
-        toast('Error: No hay conexión con la base de datos.', 'error');
-        return;
-    }
-
-    // Obtener el usuario actual de Supabase Auth
-    const { data: { user }, error: authError } = await cliente.auth.getUser();
-    if (authError || !user) {
-        toast('Error: No se pudo verificar la sesión.', 'error');
-        return;
-    }
-
-    // Buscar su rol en la tabla 'perfiles'
-    const { data: perfil, error: perfilError } = await cliente
-        .from('perfiles')
-        .select('rol')
-        .eq('id', user.id)
-        .single();
-
-    if (perfilError) {
-        console.error('Error al leer perfiles:', perfilError);
-        // Este es el error que te salía en la captura
-        toast('Error de base de datos: ' + perfilError.message + ' (Revisa las políticas RLS en Supabase)', 'error');
-        return;
-    }
-
-    // Redirigir según el rol
-    if (perfil.rol === 'admin') {
-        window.location.href = '#/admin/ventas'; // O la ruta que uses para admin
-    } else if (perfil.rol === 'empleado') {
-        window.location.href = '#/admin/inventario'; // O la ruta para empleado
-    } else {
-        window.location.href = '#/tienda/inicio'; // O la ruta para cliente
-    }
-}
-
-async function enviar(form, reglas, accion) {
-    if (!validarFormulario(form, reglas, toast)) return;
-    const b = form.querySelector('.lg-cta'), t = b.textContent; b.disabled = true; b.textContent = 'Cargando...';
-    let r;
-    try { r = await accion(); }
-    catch (e) { r = { ok: false, msg: 'Error de conexión. Intenta de nuevo.' }; }
-    b.disabled = false; b.textContent = t;
-
-    if (r.ok && r.pendiente) { toast(r.msg, 'info'); document.querySelector('.lg-tab').click(); return; }
-    if (r.ok) {
-        // Si el login fue exitoso, validamos el rol con Supabase
-        await redirigirSegunRol();
-    } else {
-        toast(r.msg, 'error');
-        form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
-    }
-}
-
-export default function iniciarLogin() {
-    deleg('.lg-tabs', '.lg-tab', 'click', (e, t) => {
-        document.querySelectorAll('.lg-tab').forEach(x => { x.classList.toggle('on', x === t); x.setAttribute('aria-selected', x === t); });
-        document.querySelectorAll('.lg-form').forEach(f => f.classList.toggle('on', f.id === t.dataset.f));
+export function vistaLogin(raiz) {
+    raiz.innerHTML = `<div class="view log">
+  <section class="log-h"><h1>Viste<br>la <span>pasión</span></h1><p class="t-m mt2">Crea tu cuenta o ingresa para armar tu pedido. Lo enviamos directo a nuestro WhatsApp.</p><a class="btn btn-ghost mt2" href="#/inicio">${ico('izq')} Seguir mirando el catálogo</a></section>
+  <section class="card-g pad"><div class="tabs" role="tablist"><button type="button" class="on" role="tab" data-f="fIn">Ingresar</button><button type="button" role="tab" data-f="fReg">Registrarme</button><button type="button" role="tab" data-f="fAd">Personal</button></div>
+    <form id="fIn" novalidate><div class="fld"><label class="lbl" for="lE">Correo</label><input id="lE" type="email" class="campo" autocomplete="email" placeholder="tucorreo@ejemplo.com" maxlength="80"></div><div class="fld"><label class="lbl" for="lP">Contraseña</label>${campoPass('lP')}</div><button class="btn btn-neon btn-lg w100">Entrar</button></form>
+    <form id="fReg" class="hide" novalidate><div class="fld"><label class="lbl" for="rN">Nombre completo</label><input id="rN" class="campo" autocomplete="name" maxlength="40" placeholder="Tu nombre"></div><div class="fld"><label class="lbl" for="rE">Correo</label><input id="rE" type="email" class="campo" autocomplete="email" maxlength="80" placeholder="tucorreo@ejemplo.com"></div><div class="fld"><label class="lbl" for="rT">Celular (opcional)</label><input id="rT" class="campo" inputmode="numeric" autocomplete="tel" maxlength="8" placeholder="71234567"></div><div class="fld"><label class="lbl" for="rP">Contraseña</label>${campoPass('rP', 'Mínimo 6 caracteres', 'new-password')}</div><div class="fld"><label class="lbl" for="rP2">Repetir contraseña</label>${campoPass('rP2', 'Repite tu contraseña', 'new-password')}</div><button class="btn btn-neon btn-lg w100">Crear cuenta</button></form>
+    <form id="fAd" class="hide" novalidate><p class="t-m sm mb2">Administradores y empleados.</p><div class="fld"><label class="lbl" for="aU">Usuario o correo</label><input id="aU" class="campo" autocomplete="username" maxlength="60" placeholder="Correo del personal"></div><div class="fld"><label class="lbl" for="aP">Contraseña</label>${campoPass('aP', 'Contraseña')}</div><button class="btn btn-neon btn-lg w100">Entrar al panel</button></form></section></div>`;
+    const $ = s => raiz.querySelector(s);
+    raiz.addEventListener('click', e => {
+        const t = e.target.closest('.tabs [data-f]');
+        if (t) { raiz.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b === t)); ['fIn', 'fReg', 'fAd'].forEach(f => $('#' + f).classList.toggle('hide', f !== t.dataset.f)); }
     });
-    deleg('.lg-in', '.js-eye', 'click', (e, t) => {
-        const i = t.parentElement.querySelector('input'), ver = i.type === 'password';
-        i.type = ver ? 'text' : 'password'; t.querySelector('i').className = ver ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
-        t.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Mostrar contraseña');
-    });
-    validacionEnVivo($('fLogin'), rL); validacionEnVivo($('fReg'), rR); validacionEnVivo($('fAdmin'), rA);
-    $('rPass2').addEventListener('input', () => validarCampo($('rPass2'), coincide()));
-    $('rPass').addEventListener('input', e => {
-        const v = e.target.value, p = [v.length >= 6, v.length >= 10, /[A-Z]/.test(v) && /[a-z]/.test(v), /\d/.test(v) && /[^A-Za-z0-9]/.test(v)].filter(Boolean).length;
-        const b = $('fuerza'); b.style.width = p * 25 + '%'; b.style.background = ['#ef233c', '#ef233c', '#ff9f1c', '#9be564', '#00ff66'][p];
-        if ($('rPass2').value) validarCampo($('rPass2'), coincide());
-    });
-    $('fLogin').addEventListener('submit', e => { e.preventDefault(); enviar(e.target, rL, () => loginCliente($('lEmail').value, $('lPass').value)); });
-    $('fReg').addEventListener('submit', e => {
-        e.preventDefault();
-        enviar(e.target, { ...rR, rPass2: coincide() }, () => registrar({ nombre: $('rNombre').value, email: $('rEmail').value, tel: $('rTel').value.trim(), pass: $('rPass').value }));
-    });
-    $('fAdmin').addEventListener('submit', e => { e.preventDefault(); enviar(e.target, rA, () => loginAdmin($('aUser').value, $('aPass').value)); });
-    $('btnInvitado').addEventListener('click', async () => {
-        const b = $('btnInvitado'); b.disabled = true;
-        try { const r = await entrarInvitado(); if (!r?.ok) { toast(r?.msg || 'No se pudo iniciar como invitado', 'error'); return; } entrar('cliente'); }
-        finally { b.disabled = false; }
-    });
-    $('cont').remove();
-
-    return {
-        entrar() {
-            ['fLogin', 'fReg', 'fAdmin'].forEach(id => { $(id).reset(); limpiarValidacion($(id)); });
-            $('fuerza').style.width = '0';
-        }
+    const enviar = async (form, fn) => {
+        const b = form.querySelector('.btn'), txt = b.textContent; b.disabled = true; b.textContent = 'Un momento…';
+        const r = await fn(); b.disabled = false; b.textContent = txt;
+        if (!r.ok) return toast(r.msg, 'error');
+        if (r.pendiente) { toast(r.msg, 'info'); $('.tabs button').click(); return; }
+        despues(r.u);
     };
+    $('#fIn').addEventListener('submit', e => { e.preventDefault();
+        if (!EMAIL.test($('#lE').value.trim())) return toast('Escribe un correo válido', 'warn'); if ($('#lP').value.length < 6) return toast('La contraseña tiene mínimo 6 caracteres', 'warn');
+        enviar(e.target, () => login($('#lE').value, $('#lP').value)); });
+    $('#fReg').addEventListener('submit', e => { e.preventDefault();
+        const n = $('#rN').value.trim(), t = $('#rT').value.trim();
+        if (n.length < 3) return toast('Escribe tu nombre completo', 'warn'); if (!EMAIL.test($('#rE').value.trim())) return toast('Correo no válido', 'warn');
+        if (t && !/^[67]\d{7}$/.test(t)) return toast('Celular boliviano de 8 dígitos (ej. 71234567)', 'warn');
+        if ($('#rP').value.length < 6) return toast('La contraseña tiene mínimo 6 caracteres', 'warn'); if ($('#rP').value !== $('#rP2').value) return toast('Las contraseñas no coinciden', 'warn');
+        enviar(e.target, () => registrar({ nombre: n, email: $('#rE').value, tel: t, pass: $('#rP').value })); });
+    $('#fAd').addEventListener('submit', e => { e.preventDefault();
+        if ($('#aU').value.trim().length < 3 || !$('#aP').value) return toast('Escribe usuario y contraseña', 'warn');
+        enviar(e.target, () => login($('#aU').value, $('#aP').value, { personal: true })); });
 }
+export const acciones = {
+    ojo: el => { const i = el.parentElement.querySelector('input'), v = i.type === 'password'; i.type = v ? 'text' : 'password'; el.innerHTML = ico(v ? 'ojoNo' : 'ojo'); }
+};
