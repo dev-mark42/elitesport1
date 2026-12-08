@@ -1,35 +1,58 @@
-// Música de fondo. Fuentes (sin base de datos):
-//  1) assets/musica/musica.json, ya sea ["a.mp3"] o [{name, artist, url, cover}]
-//  2) detección automática: musica.mp3, musica1.mp3, musica2.mp3 … (solo copia el archivo a assets/musica/)
-const DIR = 'assets/musica/';
-const existe = async u => { try { const r = await fetch(u, { method: 'HEAD', cache: 'no-cache' }); return r.ok; } catch { return false; } };
-async function lista() {
-    const out = [], ya = new Set(), poner = (u, n) => { if (u && !ya.has(u)) { ya.add(u); out.push({ url: u, name: n || u.split('/').pop() }); } };
-    try { const j = await (await fetch(DIR + 'musica.json', { cache: 'no-cache' })).json();
-        (Array.isArray(j) ? j : []).forEach(x => typeof x === 'string' ? poner(x.includes('/') ? x : DIR + x) : poner(x.url ? (x.url.includes('/') ? x.url : DIR + x.url) : '', x.name)); } catch { }
-    const nombres = ['musica.mp3', ...Array.from({ length: 30 }, (_, i) => `musica${i + 1}.mp3`)];
-    const ok = await Promise.all(nombres.map(n => existe(DIR + n)));
-    nombres.forEach((n, i) => ok[i] && poner(DIR + n));
-    const real = await Promise.all(out.map(async x => (await existe(x.url)) ? x : null));
-    return real.filter(Boolean);
+// Música de fondo local. Las canciones se listan en assets/audio/playlist.json (solo copia el .mp3 y añade una línea).
+//  - 1 canción  → se repite sin fin.   - 2 o más → suenan como un mix con fundido suave y vuelve a empezar.
+// Solo suena mientras el visitante está en el sitio: si cambia de pestaña, minimiza o sale de la app, se pausa; al volver continúa.
+// Si el visitante la silencia, NO vuelve a sonar hasta que él mismo la active.
+import { ico, toast } from './util.js';
+
+const VOL = 0.32, KM = 'es:musica';
+let lista = [{ archivo: 'musica.mp3', titulo: 'Elite Sport' }], audio, i = 0, quiere = true, roto = false, fade = null, btn, sig;
+try { quiere = localStorage.getItem(KM) !== 'off'; } catch { /* privado */ }
+
+const sonando = () => audio && !audio.paused && !audio.ended;
+function pintar() {
+    if (!btn) return; const on = sonando();
+    btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on));
+    btn.innerHTML = on ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : ico('silencio');
+    const t = lista[i]?.titulo || 'Música'; btn.title = on ? `Sonando: ${t} · toca para silenciar` : 'Activar música'; btn.setAttribute('aria-label', on ? 'Silenciar música' : 'Activar música');
+    if (sig) sig.classList.toggle('hide', lista.length < 2 || !on);
 }
-export async function iniciarMusica() {
-    const b = document.createElement('button'); b.className = 'btn-musica'; b.type = 'button'; b.setAttribute('aria-label', 'Activar o quitar la música');
-    document.body.appendChild(b);
-    const l = await lista(); let i = 0, quiere = localStorage.getItem('eliteMusOff') !== '1';
-    const a = new Audio(); a.volume = .5; a.preload = 'auto';
-    const poner = () => { a.src = l[i].url; a.loop = l.length === 1; b.title = l[i].name; };
-    const pintar = () => { const on = !a.paused; b.innerHTML = on ? '<span>🎵</span><small>Música</small>' : '<span>🔇</span><small>Música</small>'; b.classList.toggle('on', on); };
-    if (!l.length) { b.innerHTML = '<span>🔇</span><small>Sin música</small>'; b.onclick = () => alert('Copia tus mp3 en assets/musica/ (musica.mp3, musica1.mp3, musica2.mp3 …)'); return; }
-    poner();
-    a.onended = () => { i = (i + 1) % l.length; poner(); a.play().catch(() => { }); };
-    a.onerror = () => { if (l.length > 1) { i = (i + 1) % l.length; poner(); a.play().catch(() => { }); } };
-    a.onplay = a.onpause = pintar;
-    b.onclick = e => { e.stopPropagation(); if (a.paused) { quiere = true; localStorage.removeItem('eliteMusOff'); a.play().catch(() => { }); } else { quiere = false; localStorage.setItem('eliteMusOff', '1'); a.pause(); } };
+function suave(hasta, ms = 1200) {
+    clearInterval(fade); const d = hasta - audio.volume, pasos = Math.max(1, ms / 60);
+    fade = setInterval(() => { audio.volume = Math.min(1, Math.max(0, audio.volume + d / pasos)); if (Math.abs(audio.volume - hasta) <= Math.abs(d / pasos) + .001) { audio.volume = hasta; clearInterval(fade); } }, 60);
+}
+const cargar = n => { i = (n + lista.length) % lista.length; audio.src = 'assets/audio/' + lista[i].archivo; };
+const reproducir = () => audio.play().catch(() => false);
+
+async function leerLista() {
+    try { const r = await fetch('assets/audio/playlist.json', { cache: 'no-cache' }); if (r.ok) { const j = await r.json(), l = (j.canciones || []).filter(c => c && /^[\w\-. ()]+\.(mp3|m4a|ogg|wav)$/i.test(c.archivo)); if (l.length) lista = l; } } catch { /* usa la canción por defecto */ }
+}
+const mezcla = () => lista.length > 1;
+
+export async function iniciarMusica(boton, botonSig) {
+    btn = boton; sig = botonSig; await leerLista();
+    audio = new Audio(); audio.preload = 'none'; audio.volume = VOL; audio.loop = !mezcla(); cargar(0);
+    audio.addEventListener('ended', () => { cargar(i + 1); if (quiere && !document.hidden) reproducir(); });
+    audio.addEventListener('timeupdate', () => { if (mezcla() && audio.duration && audio.duration - audio.currentTime < 1.5 && audio.volume > .05) suave(0, 1400); });
+    audio.addEventListener('playing', () => { if (mezcla()) { audio.volume = 0; suave(VOL); } pintar(); });
+    audio.addEventListener('pause', pintar);
+    audio.addEventListener('error', () => { if (roto) return; roto = true; btn.classList.add('hide'); sig?.classList.add('hide'); console.warn('No se encontró el archivo de música:', lista[i]?.archivo); });
+
+    // Los navegadores bloquean el sonido automático: si no deja, empieza con el primer toque del visitante.
+    const evs = ['pointerdown', 'keydown', 'touchstart'], primer = () => { evs.forEach(e => removeEventListener(e, primer, true)); if (quiere && !document.hidden && !roto) reproducir(); };
+    if (quiere) reproducir().then(ok => { if (ok === false) evs.forEach(e => addEventListener(e, primer, { capture: true, passive: true })); });
     pintar();
-    // Intenta sonar al cargar; si el navegador lo bloquea, empieza con el primer toque en cualquier parte.
-    if (quiere) a.play().catch(() => {
-        const arrancar = () => { if (quiere && a.paused) a.play().catch(() => { }); };
-        ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, arrancar, { once: true, passive: true }));
+
+    btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (sonando()) { quiere = false; try { localStorage.setItem(KM, 'off'); } catch { } audio.pause(); toast('Música silenciada', 'info'); }
+        else { quiere = true; try { localStorage.setItem(KM, 'on'); } catch { } reproducir().then(ok => { if (ok === false) toast('Tu navegador bloqueó el sonido. Toca de nuevo.', 'warn'); }); }
+        pintar();
     });
+    sig?.addEventListener('click', e => { e.stopPropagation(); cargar(i + 1); if (quiere) reproducir(); });
+
+    // Solo suena con el visitante en el sitio
+    const pausar = () => { if (audio && !audio.paused) audio.pause(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); else if (quiere && !roto) reproducir(); });
+    addEventListener('pagehide', pausar); addEventListener('freeze', pausar);
+    addEventListener('pageshow', () => { if (quiere && !document.hidden && !roto) reproducir(); });
 }

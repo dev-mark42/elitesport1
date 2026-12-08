@@ -1,7 +1,7 @@
 {
   "name": "Elite Sport",
   "short_name": "EliteSport",
-  "description": "Tienda de camisetas de fútbol de las mejores ligas",
+  "description": "Camisetas de fútbol de las mejores ligas. Pedidos por WhatsApp.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
@@ -16,8 +16,5 @@
     { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "assets/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "shortcuts": [
-    { "name": "Catálogo", "url": "./index.html#/tienda/catalogo" },
-    { "name": "Favoritos", "url": "./index.html#/tienda/favoritos" }
-  ]
+  "shortcuts": [{ "name": "Catálogo", "url": "./index.html#/catalogo" }]
 }

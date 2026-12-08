@@ -1,2 +1,3 @@
-[functions.registrar-pago]
-verify_jwt = false
+# Configuración de funciones: la de Dropbox exige sesión (JWT) y además comprueba el rol en el código.
+[functions.subir-dropbox]
+verify_jwt = true
