@@ -52,7 +52,13 @@ export function dibujarDetalle() {
     resumen(p); pintarFav(p);
 }
 
+let lupa = false;
+function activarLupa() {   // Zoom en laptop: la imagen se acerca justo donde está el mouse, sin deformarse
+    if (lupa) return; lupa = true;
+    cont().addEventListener('mousemove', e => { const g = e.target.closest?.('.gal-main'); if (!g) return; const r = g.getBoundingClientRect(); g.style.setProperty('--zx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%'); g.style.setProperty('--zy', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%'); });
+}
 export function mostrarDetalle(id) {
+    activarLupa();
     if (d.id !== id) { d.id = id; d.sel = {}; d.foto = 0; }
     const c = cont(); c.classList.add('on'); document.body.classList.add('lock');
     dibujarDetalle(); c.querySelector('.det')?.scrollTo(0, 0);

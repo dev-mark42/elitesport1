@@ -21,11 +21,11 @@ function despues(u) {
 
 export function vistaLogin(raiz) {
     raiz.innerHTML = `<div class="view log">
-  <section class="log-h"><h1>Viste<br>la <span>pasión</span></h1><p class="t-m mt2">Crea tu cuenta o ingresa para armar tu pedido. Lo enviamos directo a nuestro WhatsApp.</p><a class="btn btn-ghost mt2" href="#/inicio">${ico('izq')} Seguir mirando el catálogo</a></section>
-  <section class="card-g pad"><div class="tabs" role="tablist"><button type="button" class="on" role="tab" data-f="fIn">Ingresar</button><button type="button" role="tab" data-f="fReg">Registrarme</button></div>
+  <section class="log-h"><div class="lg-stripes" aria-hidden="true"></div><img class="lg-logo" src="assets/img/logo-128.png" alt="" width="64" height="64"><h1 class="glitch" data-t="Viste la pasión">Viste<br>la <span>pasión</span></h1><p class="t-m mt2">Crea tu cuenta o ingresa para armar tu pedido. Lo enviamos directo a nuestro WhatsApp.</p><a class="btn btn-ghost mt2" href="#/inicio">${ico('izq')} Seguir mirando el catálogo</a></section>
+  <div class="lg-card"><section class="card-g pad"><div class="tabs" role="tablist"><button type="button" class="on" role="tab" data-f="fIn">Ingresar</button><button type="button" role="tab" data-f="fReg">Registrarme</button></div>
     <form id="fIn" novalidate><div class="fld"><label class="lbl" for="lE">Correo</label><input id="lE" type="email" class="campo" autocomplete="email" placeholder="tucorreo@ejemplo.com" maxlength="80"></div><div class="fld"><label class="lbl" for="lP">Contraseña</label>${campoPass('lP')}</div><button class="btn btn-neon btn-lg w100">Entrar</button></form>
     <form id="fReg" class="hide" novalidate><div class="fld"><label class="lbl" for="rN">Nombre completo</label><input id="rN" class="campo" autocomplete="name" maxlength="40" placeholder="Tu nombre"></div><div class="fld"><label class="lbl" for="rE">Correo</label><input id="rE" type="email" class="campo" autocomplete="email" maxlength="80" placeholder="tucorreo@ejemplo.com"></div><div class="fld"><label class="lbl" for="rT">Celular (opcional)</label><input id="rT" class="campo" inputmode="numeric" autocomplete="tel" maxlength="8" placeholder="71234567"></div><div class="fld"><label class="lbl" for="rP">Contraseña</label>${campoPass('rP', 'Mínimo 6 caracteres', 'new-password')}</div><div class="fld"><label class="lbl" for="rP2">Repetir contraseña</label>${campoPass('rP2', 'Repite tu contraseña', 'new-password')}</div><button class="btn btn-neon btn-lg w100">Crear cuenta</button></form>
-    <form id="fAd" class="hide" novalidate><p class="t-m sm mb2">Acceso solo para el equipo de Elite Sport.</p><div class="fld"><label class="lbl" for="aU">Correo</label><input id="aU" type="email" class="campo" autocomplete="username" maxlength="80" placeholder="correo@ejemplo.com"></div><div class="fld"><label class="lbl" for="aP">Contraseña</label>${campoPass('aP', 'Contraseña')}</div><button class="btn btn-neon btn-lg w100">Entrar al panel</button></form><p class="tc mt2"><button type="button" class="lnk" id="verAd">Acceso del personal</button></p></section></div>`;
+    <form id="fAd" class="hide" novalidate><p class="t-m sm mb2">Acceso solo para el equipo de Elite Sport.</p><div class="fld"><label class="lbl" for="aU">Correo</label><input id="aU" type="email" class="campo" autocomplete="username" maxlength="80" placeholder="correo@ejemplo.com"></div><div class="fld"><label class="lbl" for="aP">Contraseña</label>${campoPass('aP', 'Contraseña')}</div><button class="btn btn-neon btn-lg w100">Entrar al panel</button></form><p class="tc mt2"><button type="button" class="lnk" id="verAd">Acceso del personal</button></p></section></div></div>`;
     const $ = s => raiz.querySelector(s);
     raiz.addEventListener('click', e => {
         const t = e.target.closest('.tabs [data-f]');
@@ -35,7 +35,7 @@ export function vistaLogin(raiz) {
     const enviar = async (form, fn) => {
         const b = form.querySelector('.btn'), txt = b.textContent; b.disabled = true; b.textContent = 'Un momento…';
         const r = await fn(); b.disabled = false; b.textContent = txt;
-        if (!r.ok) return toast(r.msg, 'error');
+        if (!r.ok) { form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); return toast(r.msg, 'error'); }
         if (r.pendiente) { toast(r.msg, 'info'); $('.tabs button').click(); return; }
         despues(r.u);
     };

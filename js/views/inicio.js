@@ -11,7 +11,7 @@ function hero() {
     return `<section class="hero" aria-roledescription="carrusel" aria-label="Promociones">
   <div class="hero-t" id="heroT">${sl.map((s, k) => {
         const u = miniatura(s.img, 1400), d = normalizarImagen(s.img);
-        return `<article class="slide ${k ? '' : 'on'} ${d ? 'amp' : ''}" ${u ? `style="background-image:url('${esc(u)}')" data-alt="${esc(d)}"` : ''} ${d ? `data-full="${esc(d)}" role="button" tabindex="0" aria-label="Ampliar imagen: ${esc(s.titulo)}"` : ''}>${d ? `<span class="ampi">${ico('expandir')}</span>` : ''}<div class="slide-in"><span class="badge">${esc(s.badge || 'ELITE SPORT')}</span><h2>${esc(s.titulo)}</h2><p>${esc(s.texto)}</p><a class="btn btn-neon" href="#/catalogo">Ver catálogo ${ico('flecha')}</a></div></article>`;
+        return `<article class="slide ${k ? '' : 'on'} ${d ? 'amp' : ''}" ${d ? `data-full="${esc(d)}" role="button" tabindex="0" aria-label="Ampliar imagen: ${esc(s.titulo)}"` : ''}><div class="sbg" ${u ? `style="background-image:url('${esc(u)}')" data-alt="${esc(d)}"` : ''}></div>${d ? `<span class="ampi">${ico('expandir')}</span>` : ''}<div class="slide-in"><span class="badge">${esc(s.badge || 'ELITE SPORT')}</span><h2>${String(s.titulo).split(/\s+/).map((w, n) => `<span class="pal" style="--n:${n}">${esc(w)}</span>`).join(' ')}</h2><p>${esc(s.texto)}</p><a class="btn btn-neon" href="#/catalogo">Ver catálogo ${ico('flecha')}</a></div></article>`;
     }).join('')}</div>
   ${sl.length > 1 ? `<div class="dots">${sl.map((_, k) => `<button type="button" class="${k ? '' : 'on'}" data-i="${k}" aria-label="Ir al anuncio ${k + 1}"></button>`).join('')}</div>` : ''}</section>`;
 }
@@ -21,7 +21,7 @@ function activarHero(raiz) {
     const t = raiz.querySelector('#heroT'); if (!t) return;
     const sl = [...t.children], pts = [...raiz.querySelectorAll('.dots button')];
     // si la miniatura del fondo falla, usa la imagen original
-    sl.forEach(s => { if (s.dataset.alt) { const p = new Image(); p.onerror = () => { s.style.backgroundImage = `url('${s.dataset.alt}')`; }; p.src = s.style.backgroundImage.slice(5, -2); } });
+    sl.forEach(s => { const b = s.querySelector('.sbg'); if (b?.dataset.alt) { const p = new Image(); p.onerror = () => { b.style.backgroundImage = `url('${b.dataset.alt}')`; }; p.src = b.style.backgroundImage.slice(5, -2); } });
     const ir = i => t.scrollTo({ left: i * t.clientWidth, behavior: 'smooth' });
     const marcar = () => { const i = Math.round(t.scrollLeft / (t.clientWidth || 1)); sl.forEach((s, k) => s.classList.toggle('on', k === i)); pts.forEach((p, k) => p.classList.toggle('on', k === i)); return i; };
     t.addEventListener('scroll', () => requestAnimationFrame(marcar), { passive: true });
