@@ -2,7 +2,7 @@
 // Los visitantes entran directo al Inicio; para comprar se pide iniciar sesión.
 import { S, cargarCache, refrescar, vigilar, producto } from './db.js';
 import { logueado, getUsuario, esStaff, logout, validarSesion } from './auth.js';
-import { $, $$, esc, ico, toast, normalizarImagen, leerLS } from './util.js';
+import { $, $$, esc, ico, toast, normalizarImagen, leerLS, confirmar } from './util.js';
 import { favs, toggleFav, traerFavs, limpiarFavs } from './pedido.js';
 import { requerirLogin } from './nav.js';
 import { inicio, salirInicio } from './views/inicio.js';
@@ -100,12 +100,26 @@ function actualizarVista() {
     Car.dibujarCarrito();
 }
 
+/* ---------- Instalar como app (PWA) ---------- */
+let evInstalar = null;
+const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+const puedeInstalar = () => !instalada() && (!!evInstalar || esIOS);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); evInstalar = e; barraInstalar(); });
+addEventListener('appinstalled', () => { evInstalar = null; $('#barraInst')?.remove(); toast('¡App instalada!'); });
+function barraInstalar() {
+    if (!puedeInstalar() || $('#barraInst') || leerLS('es:inst-no')) return;
+    const b = document.createElement('div'); b.id = 'barraInst'; b.className = 'barra-inst';
+    b.innerHTML = `<img src="assets/img/icon-192.png" alt="" width="40" height="40"><span><b>Instala Elite Sport</b><small>Acceso directo en tu pantalla de inicio</small></span><button type="button" class="btn btn-neon btn-sm" data-a="instalar">Instalar</button><button type="button" class="x" data-a="inst-cerrar" aria-label="Cerrar">${ico('cerrar')}</button>`;
+    document.body.appendChild(b);
+}
+
 /* ---------- Menú de cuenta ---------- */
 function abrirMenu() {
     const c = $('#capa-menu'), u = getUsuario();
     c.innerHTML = `<div class="vel" data-a="menu-cerrar"></div><div class="menu" role="dialog" aria-label="Mi cuenta">${u
-        ? `<b class="ell" style="display:block">${esc(u.nombre)}</b><small class="t-g ell" style="display:block">${esc(u.email)}</small>${esStaff() ? `<a class="btn btn-neon mt2" href="#/admin" data-a="menu-cerrar">${ico('engranaje')} Panel de administración</a>` : ''}<a class="btn btn-ghost" href="#/favoritos" data-a="menu-cerrar">${ico('corazon')} Mis favoritos</a><button type="button" class="btn btn-ghost" data-a="abrir-carrito">${ico('carrito')} Mi carrito</button><button type="button" class="btn btn-ghost js-tema-txt" data-a="tema">${ico('luna')} Cambiar tema claro/oscuro</button><button type="button" class="btn btn-del" data-a="salir">${ico('salir')} Cerrar sesión</button>`
-        : `<p class="sm t-m">Navegas como invitado. Para hacer pedidos necesitas una cuenta.</p><a class="btn btn-neon mt2" href="#/login" data-a="menu-cerrar">${ico('usuario')} Ingresar / Registrarme</a><button type="button" class="btn btn-ghost" data-a="tema">${ico('luna')} Cambiar tema claro/oscuro</button>`}</div>`;
+        ? `<b class="ell" style="display:block">${esc(u.nombre)}</b><small class="t-g ell" style="display:block">${esc(u.email)}</small>${esStaff() ? `<a class="btn btn-neon mt2" href="#/admin" data-a="menu-cerrar">${ico('engranaje')} Panel de administración</a>` : ''}<a class="btn btn-ghost" href="#/favoritos" data-a="menu-cerrar">${ico('corazon')} Mis favoritos</a><button type="button" class="btn btn-ghost" data-a="abrir-carrito">${ico('carrito')} Mi carrito</button>${puedeInstalar() ? `<button type="button" class="btn btn-ghost" data-a="instalar">${ico('descargar')} Instalar la app</button>` : ''}<button type="button" class="btn btn-ghost js-tema-txt" data-a="tema">${ico('luna')} Cambiar tema claro/oscuro</button><button type="button" class="btn btn-del" data-a="salir">${ico('salir')} Cerrar sesión</button>`
+        : `<p class="sm t-m">Navegas como invitado. Para hacer pedidos necesitas una cuenta.</p><a class="btn btn-neon mt2" href="#/login" data-a="menu-cerrar">${ico('usuario')} Ingresar / Registrarme</a>${puedeInstalar() ? `<button type="button" class="btn btn-ghost" data-a="instalar">${ico('descargar')} Instalar la app</button>` : ''}<button type="button" class="btn btn-ghost" data-a="tema">${ico('luna')} Cambiar tema claro/oscuro</button>`}</div>`;
     c.classList.add('on');
 }
 function cerrarMenu() { const c = $('#capa-menu'); c.classList.remove('on'); c.innerHTML = ''; }
@@ -114,6 +128,12 @@ function cerrarMenu() { const c = $('#capa-menu'); c.classList.remove('on'); c.i
 const A = {
     ...Det.acciones, ...Car.acciones, ...accLogin,
     tema: alternarTema,
+    instalar: async () => {
+        cerrarMenu();
+        if (evInstalar) { evInstalar.prompt(); const r = await evInstalar.userChoice.catch(() => ({})); if (r.outcome === 'accepted') $('#barraInst')?.remove(); evInstalar = null; }
+        else if (esIOS) await confirmar('Toca el botón Compartir (el cuadrado con la flecha hacia arriba) de Safari y elige «Añadir a pantalla de inicio».', { titulo: 'Instalar en iPhone', ok: 'Entendido', cancelar: 'Cerrar' });
+    },
+    'inst-cerrar': () => { $('#barraInst')?.remove(); try { localStorage.setItem('es:inst-no', '1'); } catch { } },
     menu: () => $('#capa-menu').classList.contains('on') ? cerrarMenu() : abrirMenu(),
     'menu-cerrar': () => cerrarMenu(),
     'abrir-carrito': () => { cerrarMenu(); Car.abrir(); },
@@ -172,6 +192,7 @@ function arrancar() {
         iniciarMusica($('#btnMusica'), $('#btnSig'));
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => { });
         validarSesion().then(traerFavs);
+        if (esIOS) setTimeout(barraInstalar, 4000);
     });
 }
 arrancar();

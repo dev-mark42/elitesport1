@@ -50,20 +50,15 @@ create or replace function public.rol_actual() returns text language sql securit
 create or replace function public.es_admin()    returns boolean language sql security definer set search_path = public stable as $$ select coalesce(public.rol_actual() = 'admin', false) $$;
 create or replace function public.es_personal() returns boolean language sql security definer set search_path = public stable as $$ select coalesce(public.rol_actual() in ('empleado','admin'), false) $$;
 
--- 3) Pagos: ya no existen. Se quitan sus disparadores para que nada toque el stock ------
-drop trigger if exists al_pagar_pedido on public.pedidos;
-drop trigger if exists al_recibir_pago on public.pagos_recibidos;
-drop trigger if exists pedidos_validar_antes_insertar on public.pedidos;
-drop trigger if exists pedidos_reservar_stock on public.pedidos;
-drop trigger if exists pedidos_liberar_stock on public.pedidos;
-drop function if exists public.descontar_stock();
-drop function if exists public.conciliar_pago();
-drop function if exists public.validar_pedido_y_reservar_stock();
-drop function if exists public.reservar_stock_pedido();
-drop function if exists public.liberar_stock_pedido();
-drop function if exists public.expirar_pedidos();
-drop function if exists public.cancelar_pedido_propio(bigint);
-drop function if exists public.registrar_comprobante_pedido(bigint,text,text);
+-- 3) Pagos: ya no existen. Se quitan sus funciones (CASCADE borra también sus disparadores) para que nada toque el stock ------
+drop function if exists public.descontar_stock() cascade;
+drop function if exists public.conciliar_pago() cascade;
+drop function if exists public.validar_pedido_y_reservar_stock() cascade;
+drop function if exists public.reservar_stock_pedido() cascade;
+drop function if exists public.liberar_stock_pedido() cascade;
+drop function if exists public.expirar_pedidos() cascade;
+drop function if exists public.cancelar_pedido_propio(bigint) cascade;
+drop function if exists public.registrar_comprobante_pedido(bigint,text,text) cascade;
 do $$ begin if exists (select 1 from pg_extension where extname='pg_cron') then perform cron.unschedule('elite-expirar-pedidos'); end if; exception when others then null; end $$;
 -- Opcional (borra el historial de pedidos y pagos antiguos; quita el "--" de las dos líneas para ejecutarlo):
 -- drop table if exists public.pagos_recibidos;

@@ -334,3 +334,7 @@ textarea.campo{resize:vertical;min-height:80px}
   .tabla td:empty{display:none}.tabla select.campo{width:auto}
 }
 @media(max-width:700px){#bQ{flex:1 1 100%}}
+
+.barra-inst{position:fixed;left:10px;right:10px;bottom:calc(var(--bn) + 10px + env(safe-area-inset-bottom));z-index:46;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;background:var(--solid);border:1px solid var(--g);box-shadow:var(--sombra),var(--glow);animation:fabin .35s}
+.barra-inst img{border-radius:10px}.barra-inst span{flex:1;display:flex;flex-direction:column;font-size:.86rem;line-height:1.2}.barra-inst small{color:var(--muted);font-size:.72rem}
+@media(min-width:992px){.barra-inst{left:auto;right:20px;bottom:20px;width:380px}}
