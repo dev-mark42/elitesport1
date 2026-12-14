@@ -1,10 +1,10 @@
 # Elite Sport · Catálogo + pedidos por WhatsApp
 
-Los visitantes entran directo al Inicio y solo miran. Para pedir deben registrarse/ingresar.
+Los visitantes entran directo al Inicio y pueden pedir SIN crear cuenta (solo se les pide su nombre al enviar el pedido). La cuenta es opcional: guarda favoritos y datos.
 El pedido (producto, talla, cantidad, precio y total) sale como mensaje al WhatsApp **+591 62072154**.
 
 ## Roles
-- **cliente**: se registra solo desde la tienda.
+- **cliente**: opcional; se registra solo desde la tienda. Quien pide sin cuenta no queda en la bitácora (solo se registran las personas con cuenta).
 - **empleado**: sube y edita productos, ligas y carrusel.
 - **admin**: bitácora (quién entró, cuándo, qué pedidos envió), usuarios y roles, tienda y redes. También puede tocar el catálogo si quiere.
 No hay usuarios ni contraseñas en el código: las cuentas del personal las creas tú en Supabase.

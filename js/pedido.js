@@ -44,11 +44,35 @@ export function detalle() {
     return { grupos, total: grupos.reduce((a, x) => a + x.sub, 0), unidades: grupos.reduce((a, x) => a + x.filas.reduce((s, f) => s + f.cant, 0), 0) };
 }
 
+/* ---------- Datos del cliente: NO hace falta cuenta; solo el nombre (y celular opcional) ---------- */
+const KCL = 'es:cliente';
+export function cliente() { const u = getUsuario(), g = leerLS(KCL, {}); return { nombre: (u?.nombre || g.nombre || '').trim(), tel: u?.tel || g.tel || '', email: u?.email || '' }; }
+/** Devuelve los datos guardados o, si faltan, pregunta el nombre en una ventanita. null si el cliente cancela. */
+export function pedirDatos(forzar = false) {
+    const c = cliente(); if (c.nombre && !forzar) return Promise.resolve(c);
+    return new Promise(res => {
+        const w = document.createElement('div'); w.className = 'cf'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+        w.innerHTML = `<form class="cf-b" style="text-align:left" novalidate><h4 style="text-align:center">¿A nombre de quién?</h4><p class="t-m sm mb2" style="text-align:center">Para armar tu pedido. No necesitas crear una cuenta.</p>
+        <div class="fld"><label class="lbl" for="cdN">Tu nombre</label><input id="cdN" class="campo" maxlength="40" autocomplete="name" value="${(c.nombre || '').replace(/"/g, '&quot;')}" placeholder="Ej. Juan Pérez"></div>
+        <div class="fld"><label class="lbl" for="cdT">Celular (opcional)</label><input id="cdT" class="campo" inputmode="numeric" maxlength="8" autocomplete="tel" value="${(c.tel || '').replace(/\D/g, '').slice(0, 8)}" placeholder="71234567"></div>
+        <p class="err hide" id="cdE"></p><div class="flex gap2 mt2"><button type="button" class="btn btn-ghost w100" data-r="0">Cancelar</button><button class="btn btn-neon w100">Continuar</button></div></form>`;
+        const fin = v => { w.remove(); res(v); };
+        w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-r="0"]')) fin(null); });
+        w.querySelector('form').addEventListener('submit', e => {
+            e.preventDefault(); const n = w.querySelector('#cdN').value.trim(), t = w.querySelector('#cdT').value.trim(), er = w.querySelector('#cdE');
+            const mal = n.length < 2 ? 'Escribe tu nombre' : (t && !/^[67]\d{7}$/.test(t) ? 'El celular debe tener 8 dígitos (ej. 71234567)' : '');
+            if (mal) { er.textContent = mal; er.classList.remove('hide'); return; }
+            guardarLS(KCL, { nombre: n, tel: t }); fin({ nombre: n, tel: t, email: getUsuario()?.email || '' });
+        });
+        document.body.appendChild(w); w.querySelector('#cdN').focus();
+    });
+}
+
 /* ---------- Pedido por WhatsApp ---------- */
 /** Arma la "comanda": cliente, cada producto con talla, cantidad y precio, y el total. */
-export function mensajeWA(d, u = getUsuario()) {
+export function mensajeWA(d, u = cliente()) {
     const L = ['🛒 *NUEVO PEDIDO · ELITE SPORT*', ''];
-    if (u) { L.push(`👤 *Cliente:* ${u.nombre}`); if (u.email) L.push(`📧 ${u.email}`); if (u.tel) L.push(`📞 ${u.tel}`); L.push(''); }
+    if (u && u.nombre) { L.push(`👤 *Cliente:* ${u.nombre}`); if (u.email) L.push(`📧 ${u.email}`); if (u.tel) L.push(`📞 ${u.tel}`); L.push(''); }
     L.push('*PEDIDO*');
     d.grupos.forEach((x, i) => {
         L.push(`${i + 1}) ${x.p.titulo}${x.p.temporada ? ' (' + x.p.temporada + ')' : ''} · ${ligaNombre(x.p.liga)}`);

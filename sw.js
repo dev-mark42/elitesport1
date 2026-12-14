@@ -2,8 +2,8 @@
 //  - Código propio (HTML/JS/CSS): red primero (máx. 3 s) y respaldo en caché si no hay internet.
 //  - Imágenes propias y música: caché primero.
 //  - Base de datos, fotos externas (Dropbox / proxy) y CDN: no se tocan (los maneja el navegador).
-const V = 'elite-sport-v11';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/main.js', 'js/util.js', 'js/db.js', 'js/auth.js', 'js/pedido.js', 'js/nav.js', 'js/icons.js', 'js/config.js', 'js/musica.js',
+const V = 'elite-sport-v12';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/main.js', 'js/util.js', 'js/db.js', 'js/auth.js', 'js/pedido.js', 'js/nav.js', 'js/icons.js', 'js/config.js', 'js/musica.js', 'js/zoom.js',
   'js/views/comun.js', 'js/views/inicio.js', 'js/views/catalogo.js', 'js/views/detalle.js', 'js/views/carrito.js', 'js/views/login.js', 'js/views/contacto.js', 'manifest.json', 'assets/img/logo-128.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

@@ -3,6 +3,7 @@ import { S } from '../db.js';
 import { esc, ico, img, normalizarImagen, miniatura } from '../util.js';
 import { tarjeta, esqueletos, ligaIco, pie } from './comun.js';
 import { enlaceWA } from '../pedido.js';
+import { abrirLightbox } from '../zoom.js';
 
 let timer = null;
 
@@ -26,7 +27,7 @@ function activarHero(raiz) {
     const marcar = () => { const i = Math.round(t.scrollLeft / (t.clientWidth || 1)); sl.forEach((s, k) => s.classList.toggle('on', k === i)); pts.forEach((p, k) => p.classList.toggle('on', k === i)); return i; };
     t.addEventListener('scroll', () => requestAnimationFrame(marcar), { passive: true });
     pts.forEach(p => p.addEventListener('click', () => ir(+p.dataset.i)));
-    const abrirLb = s => { const lb = document.getElementById('lb'), im = lb.querySelector('img'); im.dataset.probada = ''; im.dataset.alt = s.dataset.full; im.src = miniatura(s.dataset.full, 1600) || s.dataset.full; lb.classList.add('on'); };
+    const abrirLb = s => abrirLightbox(miniatura(s.dataset.full, 1400) || s.dataset.full, s.dataset.full);
     t.addEventListener('click', e => { const s = e.target.closest('.slide.amp'); if (s && !e.target.closest('a,button')) abrirLb(s); });
     t.addEventListener('keydown', e => { const s = e.target.closest('.slide.amp'); if (s && e.target === s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirLb(s); } });
     if (sl.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

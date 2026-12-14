@@ -338,3 +338,10 @@ textarea.campo{resize:vertical;min-height:80px}
 .barra-inst{position:fixed;left:10px;right:10px;bottom:calc(var(--bn) + 10px + env(safe-area-inset-bottom));z-index:46;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;background:var(--solid);border:1px solid var(--g);box-shadow:var(--sombra),var(--glow);animation:fabin .35s}
 .barra-inst img{border-radius:10px}.barra-inst span{flex:1;display:flex;flex-direction:column;font-size:.86rem;line-height:1.2}.barra-inst small{color:var(--muted);font-size:.72rem}
 @media(min-width:992px){.barra-inst{left:auto;right:20px;bottom:20px;width:380px}}
+
+/* ===== Zoom táctil fluido y menos carga en celular ===== */
+.lb{overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}.lb img{will-change:transform;-webkit-user-drag:none}
+.gal-main{touch-action:pan-y}.gal-main img{will-change:transform;-webkit-user-drag:none;user-select:none}
+body.lock .bg-beams,body.lock .bg-dust,body.lock .bg-roll,body.lb-abierto .bg{display:none}
+body.lock .bg-st,body.lock .bg-pitch{animation-play-state:paused}
+@media(pointer:coarse){.top,.bnav,.barra-det,.fav{backdrop-filter:none;-webkit-backdrop-filter:none}.top,.bnav,.barra-det{background:var(--solid)}.card{contain:layout paint}}

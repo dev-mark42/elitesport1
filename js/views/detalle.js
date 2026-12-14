@@ -2,9 +2,9 @@
 import { S, producto, ligaNombre } from '../db.js';
 import { esc, bs, ico, img, miniatura, normalizarImagen, toast } from '../util.js';
 import { ligaIco, ordenarTallas } from './comun.js';
-import { agregar, abrirWA, mensajeWA, resumenPedido, favs, toggleFav } from '../pedido.js';
-import { requerirLogin, abrirCarrito } from '../nav.js';
-import { logueado } from '../auth.js';
+import { agregar, abrirWA, mensajeWA, resumenPedido, favs, toggleFav, pedirDatos } from '../pedido.js';
+import { abrirCarrito } from '../nav.js';
+import { activarZoom, abrirLightbox } from '../zoom.js';
 
 const cont = () => document.getElementById('capa-det');
 const d = { id: null, sel: {}, foto: 0 };
@@ -25,6 +25,13 @@ function galeria(p) {
     d.foto = Math.min(d.foto, f.length - 1);
     return `<div class="gal-main" data-a="lightbox" role="button" tabindex="0" aria-label="Ampliar foto">${img(f[d.foto], { w: 1000, alt: p.titulo, eager: true, titulo: p.titulo })}</div>
     ${f.length > 1 ? `<div class="thumbs" role="tablist" aria-label="Fotos">${f.map((u, i) => `<button type="button" role="tab" class="${i === d.foto ? 'on' : ''}" data-a="det-foto" data-i="${i}" aria-label="Foto ${i + 1}" aria-selected="${i === d.foto}">${img(u, { w: 140, alt: '', titulo: p.titulo })}</button>`).join('')}</div>` : ''}`;
+}
+const abrirLb = () => { const p = producto(d.id); if (!p) return; const u = p.imagenes[d.foto]; abrirLightbox(miniatura(u, 1400) || normalizarImagen(u), normalizarImagen(u)); };
+/** En celular la foto se puede pellizcar, arrastrar y tocar dos veces para acercar, con fluidez; deslizar cambia de foto. */
+function iniciarGal() {
+    const g = cont()?.querySelector('.gal-main'), p = producto(d.id); if (!g || !p || !matchMedia('(pointer: coarse)').matches) return;
+    g.removeAttribute('data-a'); g.style.touchAction = 'pan-y';
+    activarZoom(g, g.querySelector('img'), { onTap: abrirLb, onSwipe: dir => { const n = Math.min(Math.max(0, d.foto + dir), Math.max(0, p.imagenes.length - 1)); if (n !== d.foto) { d.foto = n; cont().querySelector('#det-gal').innerHTML = galeria(p); iniciarGal(); } } });
 }
 function pintarFav(p) { const b = cont()?.querySelector('[data-a="det-fav"]'); if (b) { const on = favs().includes(p.id); b.innerHTML = ico(on ? 'corazon' : 'corazonv'); b.style.color = on ? 'var(--rojo)' : ''; b.setAttribute('aria-pressed', on); } }
 
@@ -49,7 +56,7 @@ export function dibujarDetalle() {
   </div></div>
   <div class="barra-det"><div class="in"><div class="total" id="det-res"></div>
     <div class="bt"><button type="button" class="btn btn-neon btn-lg" data-a="det-add">${ico('carrito')} Agregar al carrito</button><button type="button" class="btn btn-wa btn-lg" data-a="det-wa">${ico('whatsapp')} Pedir por WhatsApp</button></div></div></div></div>`;
-    resumen(p); pintarFav(p);
+    resumen(p); pintarFav(p); iniciarGal();
 }
 
 let lupa = false;
@@ -69,27 +76,25 @@ export const detalleAbierto = () => d.id != null;
 
 export const acciones = {
     'det-cerrar': () => document.dispatchEvent(new CustomEvent('det:cerrar')),
-    'det-foto': el => { d.foto = +el.dataset.i; const p = producto(d.id); if (p) { cont().querySelector('#det-gal').innerHTML = galeria(p); } },
+    'det-foto': el => { d.foto = +el.dataset.i; const p = producto(d.id); if (p) { cont().querySelector('#det-gal').innerHTML = galeria(p); iniciarGal(); } },
     'det-mas': el => { const p = producto(d.id); if (!p) return; if (suma() >= p.stock) return toast(`Solo hay ${p.stock} unidades de este producto`, 'warn'); d.sel[el.dataset.t] = (d.sel[el.dataset.t] || 0) + 1; resumen(p); },
     'det-menos': el => { const p = producto(d.id); if (!p) return; const t = el.dataset.t; d.sel[t] = Math.max(0, (d.sel[t] || 0) - 1); if (!d.sel[t]) delete d.sel[t]; resumen(p); },
     'det-add': () => {
         const p = producto(d.id); if (!p) return;
         if (!suma()) return toast('Elige al menos una talla y la cantidad', 'warn');
-        if (requerirLogin({ accion: 'add', id: p.id, sel: { ...d.sel } })) return;
         const r = agregar(p.id, d.sel);
         if (!r.ok) return toast(r.msg, 'warn');
         toast(`${r.unidades} ${r.unidades === 1 ? 'prenda agregada' : 'prendas agregadas'} al carrito`); d.sel = {}; resumen(p); abrirCarrito();
     },
-    'det-wa': () => {
+    'det-wa': async () => {
         const p = producto(d.id); if (!p) return;
         if (!suma()) return toast('Elige al menos una talla y la cantidad', 'warn');
-        if (requerirLogin({ accion: 'add', id: p.id, sel: { ...d.sel } })) return;
+        const cl = await pedirDatos(); if (!cl) return;
         const fl = ordenarTallas(Object.keys(d.sel)).map(t => ({ talla: t, cant: d.sel[t], sub: d.sel[t] * p.precio })), total = fl.reduce((a, f) => a + f.sub, 0);
-        const ped = { grupos: [{ p, filas: fl, sub: total }], total, unidades: suma() }; abrirWA(mensajeWA(ped), resumenPedido(ped)); toast('Abriendo WhatsApp con tu pedido…', 'info');
+        const ped = { grupos: [{ p, filas: fl, sub: total }], total, unidades: suma() }; abrirWA(mensajeWA(ped, cl), resumenPedido(ped)); toast('Abriendo WhatsApp con tu pedido…', 'info');
     },
     'det-fav': () => {
         const p = producto(d.id); if (!p) return;
-        if (requerirLogin({ accion: 'fav', id: p.id }, 'Inicia sesión para guardar favoritos')) return;
         const on = toggleFav(p.id); pintarFav(p); toast(on ? 'Añadido a favoritos' : 'Quitado de favoritos', on ? 'ok' : 'info');
     },
     'det-share': async () => {
@@ -97,10 +102,5 @@ export const acciones = {
         const x = { title: p.titulo, text: `${p.titulo} - ${bs(p.precio)} en Elite Sport`, url: location.href };
         try { if (navigator.share) await navigator.share(x); else { await navigator.clipboard.writeText(`${x.text} ${x.url}`); toast('Enlace copiado', 'info'); } } catch { /* cancelado */ }
     },
-    'lightbox': () => {
-        const p = producto(d.id); if (!p) return;
-        const lb = document.getElementById('lb'), u = p.imagenes[d.foto];
-        lb.querySelector('img').src = miniatura(u, 1600) || normalizarImagen(u); lb.querySelector('img').dataset.alt = normalizarImagen(u); lb.querySelector('img').dataset.probada = '';
-        lb.classList.add('on');
-    }
+    'lightbox': () => abrirLb()
 };
